@@ -419,7 +419,7 @@ class DataPenerimaanController extends Controller
                     }
 
 
-                    $posts = mst_tagihan::select('urut', 'tagihan', 'kode')->get()
+                    $posts = mst_tagihan::select('urut', 'tagihan')->ordered()->get()
                         ->map(function ($item) use ($filterQuery) {
                             $item->tagihans = scctbill::leftJoin('scctcust', 'scctcust.CUSTID', 'scctbill.CUSTID')
                                 ->select([

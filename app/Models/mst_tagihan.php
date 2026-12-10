@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class mst_tagihan extends Model
@@ -18,6 +19,11 @@ class mst_tagihan extends Model
 
     protected $fillable = [
         "tagihan",
-        "kode",
     ];
+
+    /** Urutan aman tanpa kolom `kode` (tidak ada di schema Luqman Al Hakim). */
+    public function scopeOrdered(Builder $query): Builder
+    {
+        return $query->orderBy('urut');
+    }
 }

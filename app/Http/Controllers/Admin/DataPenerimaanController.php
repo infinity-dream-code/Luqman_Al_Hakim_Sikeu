@@ -134,16 +134,7 @@ class DataPenerimaanController extends Controller
         $data["columnsUrl"] = $this->columnsUrl;
         $data["datasUrl"] = $this->datasUrl;
         $data["post"] = mst_tagihan::select(["tagihan"])
-            ->orderByRaw(
-                "
-                        CASE
-                            WHEN kode BETWEEN '07' AND '12' THEN 0
-                            WHEN kode BETWEEN '01' AND '06' THEN 1
-                            ELSE 2
-                        END,
-                        kode ASC
-                    ",
-            )
+            ->ordered()
             ->get();
         $data["thn_aka"] = mst_thn_aka::select(["thn_aka"])
             ->where("thn_aka", "!=", null)
@@ -619,16 +610,7 @@ class DataPenerimaanController extends Controller
                         $query->whereIn("tagihan", $post);
                     }
                 })
-                ->orderByRaw(
-                    "
-                        CASE
-                            WHEN kode BETWEEN '07' AND '12' THEN 0
-                            WHEN kode BETWEEN '01' AND '06' THEN 1
-                            ELSE 2
-                        END,
-                        kode ASC
-                    ",
-                )
+                ->ordered()
                 ->get();
 
             $records = DB::table("scctcust")
@@ -915,16 +897,7 @@ class DataPenerimaanController extends Controller
                             $query->whereIn("tagihan", $post);
                         }
                     })
-                    ->orderByRaw(
-                        "
-                        CASE
-                            WHEN kode BETWEEN '07' AND '12' THEN 0
-                            WHEN kode BETWEEN '01' AND '06' THEN 1
-                            ELSE 2
-                        END,
-                        kode ASC
-                    ",
-                    )
+                    ->ordered()
                     ->get();
 
                 $records = scctcust::leftJoin("scctbill", function ($join) use (

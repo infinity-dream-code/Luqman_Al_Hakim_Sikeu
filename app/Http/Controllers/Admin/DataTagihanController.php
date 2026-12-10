@@ -135,16 +135,7 @@ class DataTagihanController extends Controller
         $data["columnsUrl"] = $this->columnsUrl;
         $data["datasUrl"] = $this->datasUrl;
         $data["post"] = mst_tagihan::select(["tagihan"])
-            ->orderByRaw(
-                "
-                        CASE
-                            WHEN kode BETWEEN '07' AND '12' THEN 0
-                            WHEN kode BETWEEN '01' AND '06' THEN 1
-                            ELSE 2
-                        END,
-                        kode ASC
-                    ",
-            )
+            ->ordered()
             ->get();
         $data["thn_aka"] = mst_thn_aka::select(["thn_aka"])
             ->where("thn_aka", "!=", null)
@@ -269,7 +260,8 @@ class DataTagihanController extends Controller
                     };
                 }
 
-                $posts = mst_tagihan::select("urut", "tagihan", "kode")
+                $posts = mst_tagihan::select("urut", "tagihan")
+                    ->ordered()
                     ->get()
                     ->map(function ($item) use ($filterQuery) {
                         $item->tagihans = scctbill::leftJoin(
@@ -421,16 +413,7 @@ class DataTagihanController extends Controller
                         $query->whereIn("tagihan", $post);
                     }
                 })
-                ->orderByRaw(
-                    "
-                    CASE
-                        WHEN kode BETWEEN '07' AND '12' THEN 0
-                        WHEN kode BETWEEN '01' AND '06' THEN 1
-                        ELSE 2
-                    END,
-                    kode ASC
-                ",
-                )
+                ->ordered()
                 ->get();
 
             $records = scctcust::leftJoin("scctbill", function ($join) use (
@@ -1033,18 +1016,13 @@ class DataTagihanController extends Controller
                 ->whereNotNull("scctbill.BILLNM")
                 ->where("scctbill.BILLNM", "!=", "")
                 ->select(["scctbill.BILLNM", "scctbill.BILLAC"])
-                ->selectRaw("MIN(mst_tagihan.kode) as kode")
+                ->selectRaw("MIN(mst_tagihan.urut) as urut")
                 ->groupBy("scctbill.BILLNM", "scctbill.BILLAC")
                 ->orderByRaw(
                     "
                     CAST(scctbill.BILLAC AS UNSIGNED) ASC,
                     scctbill.BILLAC ASC,
-                    CASE
-                        WHEN MIN(mst_tagihan.kode) BETWEEN '07' AND '12' THEN 0
-                        WHEN MIN(mst_tagihan.kode) BETWEEN '01' AND '06' THEN 1
-                        ELSE 2
-                    END,
-                    MIN(mst_tagihan.kode) ASC,
+                    MIN(mst_tagihan.urut) ASC,
                     scctbill.BILLNM ASC
                 ",
                 )

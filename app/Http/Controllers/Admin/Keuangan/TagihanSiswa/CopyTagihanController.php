@@ -59,7 +59,7 @@ class CopyTagihanController extends Controller
             ->orderByRaw("CASE WHEN jenjang REGEXP '^[0-9]+$' THEN 0 ELSE 1 END, jenjang")
             ->orderByRaw("CASE WHEN kelas REGEXP '^[0-9]+$' THEN 0 ELSE 1 END, kelas")
             ->get();
-        $data['tagihan'] = mst_tagihan::select(['urut', 'tagihan', 'kode'])
+        $data['tagihan'] = mst_tagihan::select(['urut', 'tagihan'])
             ->orderBy('tagihan')
             ->get();
 
