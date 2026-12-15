@@ -412,10 +412,11 @@
                         })
                         .catch(error => {
                             if (error.status === 422) {
-                                const errors = error.error.error || error.error.errors;
-                                errorAlert(error.error.message);
-                                if (errors) {
-                                    processErrors(errors)
+                                const errBody = error.error || {};
+                                const errors = errBody.errors;
+                                errorAlert(errBody.message || errBody.error || 'Gagal, data tidak dapat disimpan');
+                                if (errors && typeof errors === 'object') {
+                                    processErrors(errors);
                                 }
                             } else {
                                 const errorMessages = {

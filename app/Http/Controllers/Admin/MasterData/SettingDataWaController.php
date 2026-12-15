@@ -10,6 +10,7 @@ use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Facades\Excel;
 use Maatwebsite\Excel\HeadingRowImport;
 use Maatwebsite\Excel\Validators\ValidationException;
@@ -77,9 +78,7 @@ class SettingDataWaController extends Controller
                 );
             }
 
-            DB::beginTransaction();
             Excel::import(new ImportSettingDataWa(), $file);
-            DB::commit();
 
             $data = Cache::get($this->cacheKey);
 
@@ -171,36 +170,73 @@ class SettingDataWaController extends Controller
             );
         }
 
-        DB::beginTransaction();
-        try {
-            foreach ($data as $item) {
-                if (($item["status"] ?? 0) != 1) {
-                    continue;
-                }
+        $savable = array_filter($data, fn ($item) => (int) ($item["status"] ?? 0) === 1);
+        if (empty($savable)) {
+            return response()->json(
+                [
+                    "message" =>
+                        'Tidak ada baris berstatus "Dapat Disimpan". Pastikan NIS terdaftar di data siswa.',
+                ],
+                422,
+            );
+        }
 
+        $db = DB::connection("DATA_MYSQL");
+
+        try {
+            scctcust::ensureNoWaColumn();
+
+            $db->beginTransaction();
+            $updated = 0;
+
+            foreach ($savable as $item) {
                 $existingCust = scctcust::where("NOCUST", $item["nis"])->first();
                 if (!$existingCust) {
                     continue;
                 }
 
-                $existingCust->NO_WA = $item["no_wa"];
-                $existingCust->LastUpdate = date("Y-m-d H:i:s");
-                $existingCust->save();
+                $payload = scctcust::filterExistingColumns([
+                    "NO_WA" => $item["no_wa"],
+                    "LastUpdate" => date("Y-m-d H:i:s"),
+                ]);
+
+                if (!array_key_exists("NO_WA", $payload) && !array_key_exists("no_wa", $payload)) {
+                    throw new Exception("Kolom NO_WA tidak tersedia di tabel scctcust.");
+                }
+
+                $existingCust->update($payload);
+                $updated++;
             }
 
-            DB::commit();
+            $db->commit();
             Cache::forget($this->cacheKey);
 
+            if ($updated === 0) {
+                return response()->json(
+                    [
+                        "message" =>
+                            "Tidak ada nomor WA yang diperbarui. Pastikan NIS pada file cocok dengan data siswa.",
+                    ],
+                    422,
+                );
+            }
+
             return response()->json(
-                ["message" => "Sukses, nomor WA siswa telah diperbarui"],
+                ["message" => "Sukses, {$updated} nomor WA siswa telah diperbarui"],
                 200,
             );
         } catch (Exception $e) {
-            DB::rollBack();
+            $db->rollBack();
+
+            Log::error("setting_data_wa.validateData.failed", [
+                "message" => $e->getMessage(),
+                "file" => $e->getFile(),
+                "line" => $e->getLine(),
+            ]);
 
             return response()->json(
                 [
-                    "message" => "Gagal menyimpan data WA",
+                    "message" => "Gagal menyimpan data WA.<br>" . e($e->getMessage()),
                     "error" => $e->getMessage(),
                 ],
                 422,

@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
+use Throwable;
 
 class scctcust extends Model
 {
@@ -15,6 +17,11 @@ class scctcust extends Model
     public $timestamps = false;
 
     public $incrementing = false;
+
+    protected $guarded = [];
+
+    /** @var list<string>|null */
+    private static ?array $columnCache = null;
 
     public static function showVAMTS($nis): string
     {
@@ -64,5 +71,68 @@ class scctcust extends Model
         return ((int) $max) + 1;
     }
 
-    protected $guarded = [];
+    /** @return list<string> */
+    public static function tableColumns(): array
+    {
+        if (self::$columnCache !== null) {
+            return self::$columnCache;
+        }
+
+        try {
+            self::$columnCache = Schema::connection('DATA_MYSQL')->getColumnListing('scctcust');
+        } catch (Throwable $e) {
+            self::$columnCache = [];
+        }
+
+        return self::$columnCache;
+    }
+
+    public static function hasTableColumn(string $column): bool
+    {
+        foreach (self::tableColumns() as $existing) {
+            if (strcasecmp($existing, $column) === 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Buang key payload yang kolomnya tidak ada di scctcust. */
+    public static function filterExistingColumns(array $payload): array
+    {
+        $columns = self::tableColumns();
+        if ($columns === []) {
+            return $payload;
+        }
+
+        $map = [];
+        foreach ($columns as $column) {
+            $map[strtolower($column)] = $column;
+        }
+
+        $filtered = [];
+        foreach ($payload as $key => $value) {
+            $real = $map[strtolower((string) $key)] ?? null;
+            if ($real !== null) {
+                $filtered[$real] = $value;
+            }
+        }
+
+        return $filtered;
+    }
+
+    /** Pastikan kolom NO_WA ada (schema Luqman kadang belum punya). */
+    public static function ensureNoWaColumn(): void
+    {
+        if (self::hasTableColumn('NO_WA')) {
+            return;
+        }
+
+        Schema::connection('DATA_MYSQL')->table('scctcust', function ($table) {
+            $table->string('NO_WA', 50)->nullable();
+        });
+
+        self::$columnCache = null;
+    }
 }

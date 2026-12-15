@@ -9,7 +9,6 @@ use App\Models\mst_sekolah;
 use App\Models\mst_thn_aka;
 use App\Models\scctcust;
 use App\Models\ValidationMessage;
-use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -205,23 +204,42 @@ class ExportImportDataController extends Controller
         );
 
         $data = Cache::get($this->cacheKey);
-        if (is_null($data) || (is_array($data) && empty($data))) return response()->json(['message' => 'Tidak ada data yang dapat diproses, silahkan upload file terlebih dahulu'], 422);
+        if (is_null($data) || (is_array($data) && empty($data))) {
+            return response()->json(['message' => 'Tidak ada data yang dapat diproses, silahkan upload file terlebih dahulu'], 422);
+        }
+
+        $db = DB::connection('DATA_MYSQL');
 
         try {
-            DB::beginTransaction();
+            $db->beginTransaction();
             if ($request->metode == '1' || $request->metode == '2') {
-                $data = array_filter(Cache::get('import_data_siswa'), function ($item) use ($request) {
+                $data = array_filter(Cache::get('import_data_siswa') ?? [], function ($item) use ($request) {
+                    $status = (int) ($item['status'] ?? 0);
+                    if (!in_array($status, [1, 2], true)) {
+                        return false;
+                    }
+
                     $nis = $item['nis'] ?? null;
                     $nodaftar = $item['nodaftar'] ?? null;
 
                     return !empty($request->metode == '1' ? $nis : $nodaftar);
                 });
 
+                if (empty($data)) {
+                    $db->rollBack();
+
+                    return response()->json([
+                        'message' => 'Tidak ada baris berstatus "Dapat Disimpan" untuk diproses. Periksa pratinjau.',
+                    ], 422);
+                }
+
                 foreach ($data as $item) {
                     $item = $this->normalizeImportItem($item);
                     $lookupKey = $request->metode == '1' ? ($item['nis'] ?? '') : ($item['nodaftar'] ?? '');
 
-                    if (strlen($lookupKey) > 10) continue;
+                    if (strlen($lookupKey) > 10) {
+                        continue;
+                    }
                     $existingCust = scctcust::where(function ($query) use ($request, $item) {
                         if ($request->metode == '1') {
                             $query->where('NOCUST', $item['nis']);
@@ -235,6 +253,7 @@ class ExportImportDataController extends Controller
                     $unit = $this->resolveSekolahForImport($item['unit'], $kelas);
 
                     if (!$thn_aka || !$kelas || !$unit) {
+                        $db->rollBack();
                         Log::warning('export_import_data.validateData.missing_reference', [
                             'nis' => $item['nis'] ?? null,
                             'nodaftar' => $item['nodaftar'] ?? null,
@@ -247,11 +266,11 @@ class ExportImportDataController extends Controller
                             'sekolah_found' => (bool) $unit,
                         ]);
 
-                        return response()->json(['message' => 'Silahkan periksa kembali kelas/sekolah/thn_aka siswa',
+                        return response()->json([
+                            'message' => 'Silahkan periksa kembali kelas/sekolah/thn_aka siswa (NIS: ' . ($item['nis'] ?? $item['nodaftar'] ?? '-') . ')',
                             'thn_aka' => $thn_aka,
                             'unit' => $unit,
-                            'kelas' => $kelas
-
+                            'kelas' => $kelas,
                         ], 422);
                     }
 
@@ -260,6 +279,8 @@ class ExportImportDataController extends Controller
                             if (!empty($item['nis'])) {
                                 $existingNis = scctcust::where('NOCUST', $item['nis'])->first();
                                 if ($existingNis) {
+                                    $db->rollBack();
+
                                     return response()->json(['message' => 'Gagal, siswa dengan NIS :' . $item['nis'] . ' sudah ada!'], 422);
                                 }
                             }
@@ -267,6 +288,8 @@ class ExportImportDataController extends Controller
                             if (!empty($item['nodaftar'])) {
                                 $existingNodaftar = scctcust::where('NUM2ND', $item['nodaftar'])->first();
                                 if ($existingNodaftar) {
+                                    $db->rollBack();
+
                                     return response()->json(['message' => 'Gagal, siswa dengan Nomor Pendaftaran :' . $item['nodaftar'] . ' sudah ada!'], 422);
                                 }
                             }
@@ -285,52 +308,63 @@ class ExportImportDataController extends Controller
                     }
                 }
             } else if ($request->metode == '3') {
-                $data = array_filter(Cache::get('import_data_siswa'), function ($item) {
-                    return !empty($item['nis'] ?? null);
+                $data = array_filter(Cache::get('import_data_siswa') ?? [], function ($item) {
+                    $status = (int) ($item['status'] ?? 0);
+
+                    return in_array($status, [1, 2], true) && !empty($item['nis'] ?? null);
                 });
 
                 foreach ($data as $item) {
                     $item = $this->normalizeImportItem($item);
-                    if (strlen((string) ($item['nis'] ?? '')) > 10) continue;
+                    if (strlen((string) ($item['nis'] ?? '')) > 10) {
+                        continue;
+                    }
                     $existingCust = scctcust::where('NOCUST', $item['nis'])->first();
                     $kelas = mst_kelas::findForImport($item['unit'], $item['kelas'], $item['kelompok']);
 
                     if ($existingCust && $kelas) {
-                        $existingCust->update([
+                        $existingCust->update(scctcust::filterExistingColumns([
                             'DESC02' => $kelas->jenjang,
                             'CODE03' => $kelas->id,
                             'DESC03' => $kelas->kelas,
-                        ]);
+                            'LastUpdate' => date('Y-m-d H:i:s'),
+                        ]));
                     }
                 }
             } else if ($request->metode == '4') {
-                $data = array_filter(Cache::get('import_data_siswa'), function ($item) {
-                    return !empty($item['nodaftar'] ?? null);
+                $data = array_filter(Cache::get('import_data_siswa') ?? [], function ($item) {
+                    $status = (int) ($item['status'] ?? 0);
+
+                    return in_array($status, [1, 2], true) && !empty($item['nodaftar'] ?? null);
                 });
 
                 foreach ($data as $item) {
                     $item = $this->normalizeImportItem($item);
-                    if (strlen((string) ($item['nodaftar'] ?? '')) > 10) continue;
+                    if (strlen((string) ($item['nodaftar'] ?? '')) > 10) {
+                        continue;
+                    }
                     $existingNis = scctcust::where('NOCUST', $item['nodaftar'])->first();
                     if ($existingNis) {
+                        $db->rollBack();
+
                         return response()->json(['message' => 'Gagal, NIS :' . $item['nodaftar'] . ' sudah ada!'], 422);
                     }
                     $existingCust = scctcust::where('NUM2ND', $item['nodaftar'])->first();
                     if ($existingCust) {
                         $nodaf = $item['nodaftar'];
-                        $existingCust->update([
+                        $existingCust->update(scctcust::filterExistingColumns([
                             'NOCUST' => $nodaf,
-//                            'NUM2ND' => null,
-                        ]);
+                            'LastUpdate' => date('Y-m-d H:i:s'),
+                        ]));
                     }
                 }
             }
-            DB::commit();
+            $db->commit();
 
             Cache::forget($this->cacheKey);
             return response()->json(['message' => 'Sukses, data siswa telah disimpan, silahkan periksa kembali'], 200);
         } catch (\Throwable $e) {
-            DB::rollBack();
+            $db->rollBack();
 
             Log::error('export_import_data.validateData.failed', [
                 'metode' => $request->metode,
@@ -340,12 +374,10 @@ class ExportImportDataController extends Controller
                 'trace' => $e->getTraceAsString(),
             ]);
 
-            $response = ['message' => 'Gagal, data tidak dapat disimpan'];
-            if (config('app.debug')) {
-                $response['error'] = $e->getMessage();
-            }
-
-            return response()->json($response, 422);
+            return response()->json([
+                'message' => 'Gagal, data tidak dapat disimpan.<br>' . e($e->getMessage()),
+                'error' => $e->getMessage(),
+            ], 422);
         }
     }
 
@@ -439,7 +471,7 @@ class ExportImportDataController extends Controller
             'DESC04' => $thn_aka->thn_aka,
             'DESC05' => $item['alamat'] ?? null,
             'GENUS' => $this->resolveOrtuForDb($item),
-            'LastUpdate' => Carbon::now(),
+            'LastUpdate' => date('Y-m-d H:i:s'),
         ];
 
         if ($existingCust) {
@@ -448,11 +480,11 @@ class ExportImportDataController extends Controller
                 ? $existingCust->NUM2ND
                 : ($item['nodaftar'] ?? $existingCust->NUM2ND ?? '-');
 
-            return $payload;
+            return scctcust::filterExistingColumns($payload);
         }
 
         $payload['CUSTID'] = scctcust::nextCustId();
 
-        return $payload;
+        return scctcust::filterExistingColumns($payload);
     }
 }
