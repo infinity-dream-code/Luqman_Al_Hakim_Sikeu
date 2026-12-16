@@ -25,7 +25,7 @@ class BebanPostController extends Controller
         $data['title'] = $this->title;
         $data['mainTitle'] = $this->mainTitle;
         $data['dataTitle'] = $this->dataTitle;
-        $data['thn_aka'] = mst_thn_aka::orderBy('thn_aka', 'desc')->get();
+        $data['thn_aka'] = mst_thn_aka::orderBy('thn_aka', 'asc')->get();
         $data['tagihan'] = u_akun::whereNotNull('KodeAkun')->orderBy('KodeAkun', 'asc')->get();
         $data['jenjang'] = mst_kelas::select('jenjang')->distinct()
             ->orderByRaw("CASE WHEN jenjang REGEXP '^[0-9]+$' THEN 0 ELSE 1 END, jenjang")->get();

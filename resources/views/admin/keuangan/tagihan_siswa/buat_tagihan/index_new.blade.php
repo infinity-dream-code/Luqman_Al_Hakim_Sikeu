@@ -165,7 +165,7 @@
                                 </div>
                                 <div class="col">
                                     <input class="form-control" id="fungsi" name="fungsi"
-                                           placeholder="" readonly>
+                                           placeholder="yyyymm" maxlength="6" inputmode="numeric" readonly>
                                 </div>
                             </div>
                         </div>
@@ -792,6 +792,38 @@
             let fungsi = $('#fungsi');
             const tahunPelajaranVal = tahun_pelajaran.val();
 
+            const bulanDariNama = {
+                JANUARI: '01', FEBRUARI: '02', MARET: '03', APRIL: '04',
+                MEI: '05', JUNI: '06', JULI: '07', AGUSTUS: '08',
+                SEPTEMBER: '09', OKTOBER: '10', NOVEMBER: '11', DESEMBER: '12',
+            };
+            const namaTagihan = String($('#nama_tagihan option:selected').val() || '').toUpperCase();
+            let periodeBulan = null;
+            for (const [bulan, kode] of Object.entries(bulanDariNama)) {
+                if (namaTagihan.includes(bulan)) {
+                    periodeBulan = kode;
+                    break;
+                }
+            }
+
+            // Tagihan non-bulan (mis. ekskul, catering): Fungsi boleh diisi manual
+            if (!periodeBulan) {
+                fungsi.prop('readonly', false);
+                if (!fungsi.val()) {
+                    // default yyyymm dari tahun pelajaran + bulan sekarang (bisa diganti)
+                    const partTahunPelajaran = (tahunPelajaranVal || '').match(/\d{4}\/\d{4}/);
+                    if (partTahunPelajaran) {
+                        const parts = partTahunPelajaran[0].split('/');
+                        const nowMonth = '{{ date('m') }}';
+                        fungsi.val((nowMonth < 7 ? parts[1] : parts[0]) + nowMonth);
+                    }
+                }
+                return;
+            }
+
+            // Tagihan bulanan: Fungsi otomatis & terkunci
+            fungsi.prop('readonly', true);
+
             if (!tahunPelajaranVal) {
                 fungsi.val('');
                 return;
@@ -802,26 +834,12 @@
                 fungsi.val('');
                 return;
             }
-            let partedTahunPelajaram = partTahunPelajaran[0].split("/");
-
-            const bulanDariNama = {
-                JANUARI: '01', FEBRUARI: '02', MARET: '03', APRIL: '04',
-                MEI: '05', JUNI: '06', JULI: '07', AGUSTUS: '08',
-                SEPTEMBER: '09', OKTOBER: '10', NOVEMBER: '11', DESEMBER: '12',
-            };
-            let periodeBulan = '{{ date('m') }}';
-            const namaTagihan = String($('#nama_tagihan option:selected').val() || '').toUpperCase();
-            for (const [bulan, kode] of Object.entries(bulanDariNama)) {
-                if (namaTagihan.includes(bulan)) {
-                    periodeBulan = kode;
-                    break;
-                }
-            }
+            let partedTahunPelajaram = partTahunPelajaran[0].split('/');
 
             if (periodeBulan < 7) {
-                fungsi.val(partedTahunPelajaram[1] + periodeBulan)
+                fungsi.val(partedTahunPelajaram[1] + periodeBulan);
             } else {
-                fungsi.val(partedTahunPelajaram[0] + periodeBulan)
+                fungsi.val(partedTahunPelajaram[0] + periodeBulan);
             }
         }
     </script>
