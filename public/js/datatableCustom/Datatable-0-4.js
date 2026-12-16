@@ -780,7 +780,7 @@ async function dataTableCreate(options) {
         languageData = JSON.parse(languageData);
     }
 
-    DT[`${options.tableId}`] = idTable.DataTable({
+    const dtConfig = {
         autoWidth: false,
         responsive: false,
         columns: options.dataColumns,
@@ -872,9 +872,27 @@ async function dataTableCreate(options) {
                     '500': 'Internal Server Error',
                 };
                 errorAlert(descriptions[xhr.status] || 'Ada masalah saat mengambil data dari server, Silahkan muat ulang halaman');
+                if (options.formId) {
+                    let submitButton = $(`#${options.formId} input[type="submit"], #${options.formId} button[type="submit"]`);
+                    let resetButton = $(`#${options.formId} input[type="reset"], #${options.formId} button[type="reset"]`);
+                    if (submitButton.length !== 0) {
+                        const buttonHtml = submitButton.hasClass('btn-bayar')
+                            ? `<span class="ri-cash-line me-2"></span>Bayar`
+                            : `<span class="ri-search-line me-2"></span>Cari`;
+                        submitButton.html(buttonHtml).prop('disabled', false);
+                    }
+                    if (resetButton.length !== 0) {
+                        resetButton.html(`<span class="ri-reset-left-line me-2"></span>Reset`);
+                        resetButton.prop('disabled', false);
+                    }
+                }
             }
         },
         preDrawCallback: function (settings) {
+            // Jangan disable tombol saat draw awal deferLoading (belum ada ajax).
+            if (options.deferLoading !== undefined && settings && settings.iDraw === 0) {
+                return;
+            }
             if (options.formId) {
                 let submitButton = $(`#${options.formId} input[type="submit"], #${options.formId} button[type="submit"]`);
                 let resetButton = $(`#${options.formId} input[type="reset"], #${options.formId} button[type="reset"]`);
@@ -1039,8 +1057,28 @@ async function dataTableCreate(options) {
         },
         error: function (xhr, error, code) {
             errorAlert('Data tidak dapat dimuat')
+            if (options.formId) {
+                let submitButton = $(`#${options.formId} input[type="submit"], #${options.formId} button[type="submit"]`);
+                let resetButton = $(`#${options.formId} input[type="reset"], #${options.formId} button[type="reset"]`);
+                if (submitButton.length !== 0) {
+                    const buttonHtml = submitButton.hasClass('btn-bayar')
+                        ? `<span class="ri-cash-line me-2"></span>Bayar`
+                        : `<span class="ri-search-line me-2"></span>Cari`;
+                    submitButton.html(buttonHtml).prop('disabled', false);
+                }
+                if (resetButton.length !== 0) {
+                    resetButton.html(`<span class="ri-reset-left-line me-2"></span>Reset`);
+                    resetButton.prop('disabled', false);
+                }
+            }
         }
-    })
+    };
+
+    if (options.deferLoading !== undefined && options.deferLoading !== null) {
+        dtConfig.deferLoading = options.deferLoading;
+    }
+
+    DT[`${options.tableId}`] = idTable.DataTable(dtConfig);
 }
 
 function dataReload(id = null) {

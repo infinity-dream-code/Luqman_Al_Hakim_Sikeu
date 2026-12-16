@@ -87,7 +87,9 @@
                                         name="filter[post][]"
                                         multiple
                                         data-control="select2"
-                                        data-placeholder="Pilih Nama Tagihan">
+                                        data-placeholder="Pilih Nama Tagihan"
+                                        data-allow-clear="true">
+                                    <option value=""></option>
                                     @isset($post)
                                         @foreach($post as $item)
                                             <option
@@ -156,11 +158,11 @@
                                 <span class="ri-file-pdf-2-line me-2"></span>
                                 Cetak Cekap
                             </button>
-                            <button type="reset" class="btn btn-secondary" disabled>
+                            <button type="reset" class="btn btn-secondary">
                                 <span class="ri-reset-left-line me-2"></span>
                                 Reset
                             </button>
-                            <button type="submit" class="btn btn-primary" disabled>
+                            <button type="submit" class="btn btn-primary">
                                 <span class="ri-search-line me-2"></span>
                                 Cari
                             </button>
@@ -336,7 +338,7 @@
 
     <script src="{{asset('main/libs/select2/select2.js')}}"></script>
     <script src="{{asset('main/libs/datatables-bs5/datatables-bootstrap5.js')}}"></script>
-    <script src="{{asset('js/datatableCustom/Datatable-0-4.js')}}?v=20261215-no-idem"></script>
+    <script src="{{asset('js/datatableCustom/Datatable-0-4.js')}}?v=20260316-defer"></script>
     <script src="{{asset('main/libs/moment/moment.js')}}"></script>
     <script src="{{asset('main/libs/bootstrap-daterangepicker/bootstrap-daterangepicker.js')}}"></script>
 
@@ -375,6 +377,8 @@
             lengthMenu: [10, 25, 50, 75, 100],
             select: true,
             rowId: 'AA',
+            // Jangan load data sebelum filter + Cari (tombol Cari tetap aktif)
+            deferLoading: 0,
             buttons: ["excel", "pdf", "print"],
             pdfOrientation: 'landscape',
             pdfPageSize: 'A3',
@@ -555,14 +559,13 @@
                     });
                     filterForm.on('reset', function (e) {
                         setTimeout(function () {
-                            dataReFilter(dtOptions.tableId);
                             const select2InForm = select2.filter(`#${dtOptions.formId} [data-control='select2']`);
                             if (select2InForm.length) {
                                 select2InForm.each(function () {
-                                    let $this = $(this);
-                                    $this.trigger('change');
+                                    $(this).val(null).trigger('change');
                                 });
                             }
+                            $('#tanggal-pembuatan').val('');
                         }, 0)
                     });
                 }
@@ -635,9 +638,10 @@
             if (select2.length) {
                 select2.each(function () {
                     let $this = $(this);
-                    // select2Focus($this);
+                    const allowClear = $this.is('[multiple]') || $this.data('allow-clear') === true || $this.attr('data-allow-clear') === 'true';
                     $this.wrap('<div class="position-relative"></div>').select2({
-                        placeholder: 'Select value',
+                        placeholder: $this.data('placeholder') || 'Pilih',
+                        allowClear: allowClear,
                         dropdownParent: $this.parent()
                     });
                 });

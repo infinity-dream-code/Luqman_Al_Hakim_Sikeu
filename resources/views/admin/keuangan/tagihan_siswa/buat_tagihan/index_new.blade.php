@@ -178,13 +178,11 @@
                                 </div>
                                 <div class="col">
                                     <select class="form-select" id="nama_tagihan" name="nama_tagihan"
-                                            data-control="select2" data-placeholder="Pilih tagihan">
+                                            data-control="select2" data-placeholder="Pilih tagihan" data-allow-clear="true">
                                         <option value=""></option>
                                         @isset($tagihan)
                                             @foreach($tagihan as $item)
-                                                <option
-                                                    value="{{ $item->NamaAkun }}"
-                                                    data-kode-akun="{{ $item->KodeAkun }}">{{ $item->NamaAkun }}</option>
+                                                <option value="{{ $item->tagihan }}">{{ $item->tagihan }}</option>
                                             @endforeach
                                         @else
                                             <option>data kosong</option>

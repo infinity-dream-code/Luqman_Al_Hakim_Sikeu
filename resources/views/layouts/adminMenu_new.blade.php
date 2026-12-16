@@ -93,11 +93,7 @@
                                 <div data-i18n="Buat Tagihan">Buat Tagihan</div>
                             </a>
                         </li>
-                        <li class="menu-item {{ Request::is(['admin/keuangan/tagihan-siswa/upload-tagihan-excel*']) ? 'active' : '' }}">
-                            <a href="{{ route('admin.keuangan.tagihan-siswa.upload-tagihan-excel.index') }}" class="menu-link">
-                                <div data-i18n="Buat Tagihan Excel">Buat Tagihan Excel</div>
-                            </a>
-                        </li>
+                        {{-- Buat Tagihan Excel disembunyikan (tidak ada di SIKEU sebelumnya) --}}
                         <li class="menu-item {{ Request::is(['admin/keuangan/tagihan-siswa/data-tagihan*']) ? 'active' : '' }}">
                             <a href="{{ route('admin.keuangan.tagihan-siswa.data-tagihan.index') }}" class="menu-link">
                                 <div data-i18n="Data Tagihan">Data Tagihan</div>

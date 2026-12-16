@@ -232,8 +232,9 @@
                                             name="filter[nama_tagihan][]"
                                             multiple
                                             data-control="select2"
-                                            data-placeholder="Pilih Nama Tagihan">
-                                        <option value="all">Semua</option>
+                                            data-placeholder="Pilih Nama Tagihan"
+                                            data-allow-clear="true">
+                                        <option value=""></option>
                                         @isset($tagihan)
                                             @foreach($tagihan as $item)
                                                 <option
@@ -298,7 +299,7 @@
 @section('script')
      <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script src="{{asset('main/libs/datatables-bs5/datatables-bootstrap5.js')}}"></script>
-     <script src="{{asset('js/datatableCustom/Datatable-0-4.min.js')}}"></script>
+     <script src="{{asset('js/datatableCustom/Datatable-0-4.js')}}?v=20260316-defer"></script>
     <script src="{{asset('main/libs/moment/moment.js')}}"></script>
     <script src="{{asset('main/libs/bootstrap-datepicker/bootstrap-datepicker.js')}}"></script>
     <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
@@ -324,6 +325,8 @@
             select: true,
             rowId: 'AA',
             cache: false,
+            // Data baru dimuat setelah filter diisi dan tombol Cari diklik
+            deferLoading: 0,
             buttons: ["excel", "pdf", "print"],
             pdfPageSize: 'A3',
             pdfOrientation: 'landscape',
@@ -432,13 +435,11 @@
                     });
                     filterForm.on('reset', function (e) {
                         setTimeout(function () {
-                            dataReFilter(dtOptions.tableId);
-                            updateTotalFooter();
+                            // Hanya reset filter; data baru dimuat saat klik Cari
                             const select2InForm = select2.filter(`#${dtOptions.formId} [data-control='select2']`);
                             if (select2InForm.length) {
                                 select2InForm.each(function () {
-                                    let $this = $(this);
-                                    $this.trigger('change');
+                                    $(this).val(null).trigger('change');
                                 });
                             }
                         }, 0)
@@ -578,9 +579,10 @@
             if (select2.length) {
                 select2.each(function () {
                     let $this = $(this);
-                    // select2Focus($this);
+                    const allowClear = $this.is('[multiple]') || $this.data('allow-clear') === true || $this.attr('data-allow-clear') === 'true';
                     $this.wrap('<div class="position-relative"></div>').select2({
-                        placeholder: 'Select value',
+                        placeholder: $this.data('placeholder') || 'Pilih',
+                        allowClear: allowClear,
                         dropdownParent: $this.parent(),
                     });
                 });
@@ -589,7 +591,6 @@
             const $namaTagihan = $('[name="filter[nama_tagihan][]"]');
             $namaTagihan.on('select2:select', function (e) {
                 if (e.params?.data?.id === 'all') {
-                    // "Semua" berdiri sendiri agar bisa dihapus dengan tombol x.
                     $namaTagihan.val(['all']).trigger('change.select2');
                     return;
                 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Keuangan\TagihanSiswa;
 use App\Http\Controllers\Controller;
 use App\Models\mst_kelas;
 use App\Models\mst_thn_aka;
+use App\Models\mst_tagihan;
 use App\Models\u_akun;
 use App\Models\u_daftar_harga;
 use App\Models\scctbill;
@@ -50,9 +51,10 @@ class BuatTagihanController extends Controller
         })
             ->orderByRaw("CASE WHEN kelas REGEXP '^[0-9]+$' THEN 0 ELSE 1 END, kelas")
             ->get();
-        $data['tagihan'] = u_akun::query()
-            ->orderBy('KodeAkun', 'asc')
-            ->get(['KodeAkun', 'NamaAkun']);
+        // Dropdown Nama Tagihan dari mst_tagihan (ikut SIKEU lama)
+        $data['tagihan'] = mst_tagihan::select(['urut', 'tagihan'])
+            ->ordered()
+            ->get();
 
         return view('admin.keuangan.tagihan_siswa.buat_tagihan.index_new', $data);
     }
@@ -297,9 +299,9 @@ class BuatTagihanController extends Controller
         if (count($request->input('tagihan')) != $tagihans->count()) return response()->json(['message' => 'Jumlah tagihan yang dipilih tidak sesuai dengan jumlah data, silahkan muat ulang halaman!'], 422);
 
         $billNm = trim((string) $request->nama_tagihan);
-        if (!u_akun::where('NamaAkun', $billNm)->exists()) {
+        if (!mst_tagihan::where('tagihan', $billNm)->exists()) {
             return response()->json([
-                'message' => 'Nama tagihan "' . $billNm . '" tidak ditemukan di daftar akun (u_akun).',
+                'message' => 'Tagihan "' . $billNm . '" tidak ditemukan di master tagihan (mst_tagihan).',
             ], 422);
         }
 
@@ -386,35 +388,15 @@ class BuatTagihanController extends Controller
     }
 
     /**
-     * Isi nama tagihan dari dropdown, atau dari baris master harga / kode akun yang dipilih.
+     * Nama tagihan dari dropdown mst_tagihan (ikut SIKEU lama).
      */
     private function resolveNamaTagihan(Request $request): ?string
     {
         $nama = trim((string) $request->input('nama_tagihan', ''));
-        if ($nama !== '') {
-            return u_akun::where('NamaAkun', $nama)->value('NamaAkun') ?? $nama;
-        }
-
-        $items = $request->input('tagihan', []);
-        if (!is_array($items) || $items === []) {
+        if ($nama === '') {
             return null;
         }
 
-        $first = reset($items);
-        if (!is_array($first)) {
-            return null;
-        }
-
-        $namaAkun = trim((string) ($first['nama_akun'] ?? ''));
-        if ($namaAkun !== '') {
-            return u_akun::where('NamaAkun', $namaAkun)->value('NamaAkun') ?? $namaAkun;
-        }
-
-        $kodeAkun = $first['tagihan'] ?? null;
-        if ($kodeAkun === null || $kodeAkun === '') {
-            return null;
-        }
-
-        return u_akun::where('KodeAkun', $kodeAkun)->value('NamaAkun');
+        return mst_tagihan::where('tagihan', $nama)->value('tagihan') ?? $nama;
     }
 }

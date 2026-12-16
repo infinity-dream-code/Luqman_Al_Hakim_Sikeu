@@ -147,6 +147,9 @@
                             <span>{{config('app.name')}} - </span>
                             <span>{{ Carbon::now()->locale('id_ID')->translatedFormat('l, d F Y') }} - </span>
                             <span id="clock"></span>
+                            @auth
+                                <span> - {{ Auth::user()->users }}@if(filled(Auth::user()->ket)) ({{ Auth::user()->ket }})@endif</span>
+                            @endauth
                         </span>
                     </div>
 
@@ -199,8 +202,8 @@
                                                 </div>
                                             </div>
                                             <div class="flex-grow-1">
-                                                <span class="fw-medium d-block small">{{config('app.name')}}</span>
-                                                <small class="text-muted">admin</small>
+                                                <span class="fw-medium d-block small">{{ Auth::user()->users ?? config('app.name') }}</span>
+                                                <small class="text-muted">{{ Auth::user()->ket ?? 'admin' }}</small>
                                             </div>
                                         </div>
                                     </a>
