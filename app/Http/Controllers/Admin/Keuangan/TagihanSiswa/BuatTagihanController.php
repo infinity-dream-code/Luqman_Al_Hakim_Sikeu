@@ -264,17 +264,17 @@ class BuatTagihanController extends Controller
         ]));
 
         $tahun_angkatan = mst_thn_aka::where('thn_aka', $request->tahun_angkatan)->value('thn_aka');
-        if (!$tahun_angkatan) {
+        if (!$tahun_angkatan || !preg_match('/\d{4}\/\d{4}/', $tahun_angkatan, $matchesAngkatan)) {
             return response()->json(['message' => 'Tahun angkatan tidak valid'], 422);
         }
+        // BTA diambil dari Tahun Angkatan (bukan Tahun Pelajaran)
+        $bta = $matchesAngkatan[0];
 
         $tahun_pelajaran_val = mst_thn_aka::where('thn_aka', $request->tahun_pelajaran)->value('thn_aka');
-        if (!$tahun_pelajaran_val || !preg_match('/\d{4}\/\d{4}/', $tahun_pelajaran_val, $matches)) {
+        if (!$tahun_pelajaran_val) {
             return response()->json(['message' => 'Tahun pelajaran tidak valid'], 422);
         }
-        $tahun_pelajaran_bta = $matches[0];
 
-        $tahun_pelajaran = $request->input('tahun_pelajaran');
         $kelas = $request->input('kelas');
         $kodeAkunList = collect($request->input('tagihan', []))
             ->pluck('tagihan')
@@ -361,7 +361,7 @@ class BuatTagihanController extends Controller
                         'FUrutan' => $urut,
                         'FTGLTagihan' => now(),
                         'FSTSBolehBayar' => 1,
-                        'BTA' => $tahun_pelajaran_bta,
+                        'BTA' => $bta,
                     ]);
 
                     if (!$bill->wasRecentlyCreated) {
