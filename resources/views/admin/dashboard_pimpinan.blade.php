@@ -314,7 +314,6 @@
     <div class="pd-top">
         <div>
             <h1>Dashboard keuangan</h1>
-            <p>Ringkasan tagihan & penerimaan — {{ $userName }}</p>
         </div>
         <div class="pd-asof" id="asOfLabel">Memuat...</div>
     </div>
