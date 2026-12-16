@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\UnitPayment;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
@@ -36,22 +37,24 @@ class scctcust extends Model
     /** VA khusus PSB STAI (751033). */
     public static function showVAPSB($nis): string
     {
-        return self::formatVA((string) config('app.nova_psb', 751033), $nis);
+        return self::formatVA(UnitPayment::psbPrefix(), $nis);
     }
 
-    public static function showVASpp($nis): string
+    public static function showVASpp($nis, mixed $unitCode = null): string
     {
-        return self::showVA($nis);
+        return self::showVA($nis, $unitCode);
     }
 
-    public static function showVASaku($nis): string
+    public static function showVASaku($nis, mixed $unitCode = null): string
     {
-        return self::showVA($nis);
+        return self::showVA($nis, $unitCode);
     }
 
-    public static function showVA($nis): string
+    public static function showVA($nis, mixed $unitCode = null): string
     {
-        return self::showVAMA($nis);
+        $prefix = UnitPayment::vaPrefix($unitCode, (string) config('app.nova', 751011));
+
+        return self::formatVA($prefix, $nis);
     }
 
     public static function formatVA(string $prefix, mixed $nis): string

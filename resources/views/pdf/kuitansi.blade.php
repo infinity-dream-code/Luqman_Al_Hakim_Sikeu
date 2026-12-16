@@ -4,7 +4,7 @@
     @php
         $nis = $siswa->NOCUST ?? null;
         $hasNis = $nis && $nis !== '-';
-        $nova = $hasNis ? \App\Models\scctcust::showVA($nis) : null;
+        $nova = $hasNis ? \App\Models\scctcust::showVA($nis, $siswa->CODE01 ?? $siswa->CODE02 ?? null) : null;
         $ortu = $siswa->GENUS ?? '-';
         $total = collect($tagihans ?? [])->sum('BILLAM');
     @endphp

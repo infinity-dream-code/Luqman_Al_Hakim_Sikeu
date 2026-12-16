@@ -56,18 +56,19 @@ class DataTagihanController extends Controller
 
     public function getColumn()
     {
+        // duplicate: false → jangan idem (tampilkan semua isi tiap baris)
         return [
-            ['data' => 'AA', 'name' => 'no', 'columnType' => 'row', 'exportable' => true],
-            ['data' => 'NOCUST', 'name' => 'NIS', 'searchable' => true, 'orderable' => true, 'exportable' => true],
-            ['data' => 'NUM2ND', 'name' => 'NO DAFT', 'searchable' => true, 'orderable' => true, 'exportable' => true],
-            ['data' => 'NOVA', 'name' => 'NO VA', 'exportable' => true],
-            ['data' => 'NMCUST', 'name' => 'NAMA', 'searchable' => true, 'orderable' => true, 'exportable' => true],
-            ['data' => 'CODE02', 'name' => 'Unit', 'searchable' => true, 'orderable' => true, 'exportable' => true],
-            ['data' => 'DESC02', 'name' => 'Kelas', 'searchable' => true, 'orderable' => true, 'exportable' => true],
-            ['data' => 'DESC03', 'name' => 'Kelompok', 'searchable' => true, 'orderable' => true, 'exportable' => true],
-            ['data' => 'BILLNM', 'name' => 'Nama Tagihan', 'searchable' => true, 'orderable' => true, 'exportable' => true],
-            ['data' => 'BILLAM', 'name' => 'Tagihan', 'searchable' => true, 'orderable' => true, 'columnType' => 'currency', 'className' => 'text-end', 'exportable' => true],
-            ['data' => 'BTA', 'name' => 'Tahun AKA', 'searchable' => true, 'orderable' => true, 'exportable' => true],
+            ['data' => 'AA', 'name' => 'no', 'columnType' => 'row', 'exportable' => true, 'duplicate' => false],
+            ['data' => 'NOCUST', 'name' => 'NIS', 'searchable' => true, 'orderable' => true, 'exportable' => true, 'duplicate' => false],
+            ['data' => 'NUM2ND', 'name' => 'NO DAFT', 'searchable' => true, 'orderable' => true, 'exportable' => true, 'duplicate' => false],
+            ['data' => 'NOVA', 'name' => 'NO VA', 'exportable' => true, 'duplicate' => false],
+            ['data' => 'NMCUST', 'name' => 'NAMA', 'searchable' => true, 'orderable' => true, 'exportable' => true, 'duplicate' => false],
+            ['data' => 'CODE02', 'name' => 'Unit', 'searchable' => true, 'orderable' => true, 'exportable' => true, 'duplicate' => false],
+            ['data' => 'DESC02', 'name' => 'Kelas', 'searchable' => true, 'orderable' => true, 'exportable' => true, 'duplicate' => false],
+            ['data' => 'DESC03', 'name' => 'Kelompok', 'searchable' => true, 'orderable' => true, 'exportable' => true, 'duplicate' => false],
+            ['data' => 'BILLNM', 'name' => 'Nama Tagihan', 'searchable' => true, 'orderable' => true, 'exportable' => true, 'duplicate' => false],
+            ['data' => 'BILLAM', 'name' => 'Tagihan', 'searchable' => true, 'orderable' => true, 'columnType' => 'currency', 'className' => 'text-end', 'exportable' => true, 'duplicate' => false],
+            ['data' => 'BTA', 'name' => 'Tahun AKA', 'searchable' => true, 'orderable' => true, 'exportable' => true, 'duplicate' => false],
             [
                 'data' => 'FUrutan',
                 'name' => 'Urutan',
@@ -637,10 +638,10 @@ class DataTagihanController extends Controller
             'scctbill.PAIDDT',
             'scctbill.BTA',
             'scctbill.FIDBANK',
+            'scctcust.CODE01',
             'scctcust.CODE02',
             'scctcust.NUM2ND',
             'scctbill.CUSTID',
-
         ]));
 
         $query = scctbill::leftJoin('scctcust', 'scctcust.CUSTID', 'scctbill.CUSTID')
@@ -692,31 +693,20 @@ class DataTagihanController extends Controller
             } else {
                 $recordsQuery->orderBy($columnName, $columnSortOrder);
             }
+            // Tetap kelompokkan per siswa
             $recordsQuery
+                ->orderBy('scctcust.NMCUST', 'asc')
                 ->orderBy('scctcust.NOCUST', 'asc')
+                ->orderByRaw('CAST(COALESCE(scctbill.FUrutan, 0) AS SIGNED) ASC')
                 ->orderBy('scctbill.AA', 'asc');
         } else {
+            // Default: dikelompokkan per siswa, lalu urutan tagihan
             $recordsQuery
-                ->orderBy('scctbill.BTA')
-                ->orderByRaw("
-                    CASE
-                        WHEN scctbill.BILLNM LIKE '%JULI%' THEN 1
-                        WHEN scctbill.BILLNM LIKE '%AGUSTUS%' THEN 2
-                        WHEN scctbill.BILLNM LIKE '%SEPTEMBER%' THEN 3
-                        WHEN scctbill.BILLNM LIKE '%OKTOBER%' THEN 4
-                        WHEN scctbill.BILLNM LIKE '%NOVEMBER%' THEN 5
-                        WHEN scctbill.BILLNM LIKE '%DESEMBER%' THEN 6
-                        WHEN scctbill.BILLNM LIKE '%JANUARI%' THEN 7
-                        WHEN scctbill.BILLNM LIKE '%FEBRUARI%' THEN 8
-                        WHEN scctbill.BILLNM LIKE '%MARET%' THEN 9
-                        WHEN scctbill.BILLNM LIKE '%APRIL%' THEN 10
-                        WHEN scctbill.BILLNM LIKE '%MEI%' THEN 11
-                        WHEN scctbill.BILLNM LIKE '%JUNI%' THEN 12
-                        ELSE 999
-                    END
-                ")
+                ->orderBy('scctcust.NMCUST', 'asc')
+                ->orderBy('scctcust.NOCUST', 'asc')
                 ->orderByRaw('CAST(COALESCE(scctbill.FUrutan, 0) AS SIGNED) ASC')
-                ->orderBy('scctcust.NOCUST', 'asc');
+                ->orderBy('scctbill.BTA', 'asc')
+                ->orderBy('scctbill.AA', 'asc');
         }
 
         $records = $recordsQuery
@@ -737,7 +727,9 @@ class DataTagihanController extends Controller
                     'CUSTID' => $get('CUSTID'),
                     'NOCUST' => ($nocust && $nocust !== '-') ? $nocust : null,
                     'NUM2ND' => ($num2nd && $num2nd !== '-') ? $num2nd : null,
-                    'NOVA' => ($nocust && $nocust !== '-') ? scctcust::showVA($nocust) : null,
+                    'NOVA' => ($nocust && $nocust !== '-')
+                        ? scctcust::showVA($nocust, $get('CODE01') ?? $get('CODE02'))
+                        : null,
                     'NMCUST' => $get('NMCUST'),
                     'CODE02' => $get('CODE02'),
                     'DESC02' => $get('DESC02'),

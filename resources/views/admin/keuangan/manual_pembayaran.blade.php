@@ -202,7 +202,7 @@
     <script src="{{asset('main/libs/datatables-bs5/datatables-bootstrap5.js')}}"></script>
     <script src="{{asset('main/libs/bootstrap-datepicker/bootstrap-datepicker.js')}}"></script>
     <script src="{{asset('js/helper/formattedNumber.min.js')}}"></script>
-    <script src="{{asset('js/datatableCustom/Datatable-0-4.min.js')}}"></script>
+    <script src="{{asset('js/datatableCustom/Datatable-0-4.min.js')}}?v=20261215-nominal-v3"></script>
 
     <script type="module">
         import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs';
@@ -281,26 +281,25 @@
                 });
             }
 
+            const getNominalInput = ($row) => {
+                let input = $row.find('input.js-nominal-bayar');
+                if (!input.length) input = $row.find('td.exclude-selection input.formattedNumber');
+                if (!input.length) input = $row.find('td:last-child input');
+                return input;
+            };
+
+            const parseNominal = (val) => {
+                const n = parseInt(String(val ?? '').replace(/\./g, ''), 10);
+                return Number.isFinite(n) ? n : 0;
+            };
+
             formClass.on('submit', function (e) {
                 e.preventDefault()
                 loadingAlert();
                 let url = '{{route('admin.keuangan.manual-pembayaran.store')}}';
                 let tipe = 'POST';
                 const formId = $(this).attr('id');
-                let data = $(this).serialize();
 
-                // console.log(url);
-                let ajaxOptions = {
-                    url: url,
-                    type: tipe,
-                    data: data,
-                    datatype: 'json',
-                    headers: {
-                        'X-CSRF-TOKEN': csrfToken,
-                    },
-                }
-
-                // console.log(ajaxOptions)
                 try {
                     const table = $(`#${dtOptions.tableId}`).DataTable();
 
@@ -314,6 +313,39 @@
                         warningAlert('Silahkan pilih tagihan yang akan dibayar');
                         return;
                     }
+
+                    // Kirim hanya baris tercentang (nominal selalu editable di semua row)
+                    const posts = [];
+                    const nominals = [];
+                    selectedIndexes.forEach((rowIndex) => {
+                        const rowData = table.row(rowIndex).data() || {};
+                        const $row = $(table.row(rowIndex).node());
+                        const postId = rowData.item_id ?? $row.find('input.dt-checkboxes').val();
+                        const nominalVal = getNominalInput($row).val() || Number(rowData.BILLAM ?? 0).toLocaleString('id-ID');
+                        posts.push(postId);
+                        nominals.push(nominalVal);
+                    });
+                    const payload = {
+                        _token: csrfToken,
+                        siswa: Siswa,
+                        tanggal: $('#tanggal').val(),
+                        bank: $('#bank').val(),
+                        tagihan: {
+                            post: posts,
+                            nominal_bayar: nominals,
+                        },
+                    };
+
+                    let ajaxOptions = {
+                        url: url,
+                        type: tipe,
+                        data: payload,
+                        datatype: 'json',
+                        headers: {
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                    };
+
                     clearErrorMessages(formId)
                     $.ajax(ajaxOptions).done(function (responses) {
                         const thisForm = document.getElementById(formId);
@@ -413,62 +445,53 @@
                 }
             });
 
+            // Hanya hitung total — Nominal Bayar selalu bisa diketik (tidak di-disable)
+            const updateSelectedRows = () => {
+                const $table = $(`#${dtOptions.tableId}`);
+                if (!$table.length || !$.fn.DataTable.isDataTable($table)) {
+                    return;
+                }
+                const table = $table.DataTable();
+                const selectedIndexes = table.rows({selected: true}).indexes().toArray();
+
+                let totalTagihan = 0;
+                selectedIndexes.forEach((rowIndex) => {
+                    const $row = $(table.row(rowIndex).node());
+                    const input = getNominalInput($row);
+                    const selectedData = table.row(rowIndex).data() || {};
+                    const billam = Number(selectedData['BILLAM'] ?? 0);
+                    if (input.length) {
+                        input.prop('disabled', false).removeAttr('disabled').prop('readonly', false).removeAttr('readonly');
+                        if (!input.val()) {
+                            input.val(billam.toLocaleString('id-ID'));
+                        }
+                        totalTagihan += parseNominal(input.val()) || billam;
+                    } else {
+                        totalTagihan += billam;
+                    }
+                });
+
+                $('input[name=total_tagihan]').val(totalTagihan ? totalTagihan.toLocaleString('id-ID') : 0);
+                $('#total_bayar').attr('max', totalTagihan);
+            };
+
+            $(`#${dtOptions.tableId}`).on('select.dt deselect.dt', function (e, dt, type) {
+                if (type === 'row') {
+                    updateSelectedRows();
+                }
+            });
+
+            $(document).on('change input', `#${dtOptions.tableId} input.js-nominal-bayar`, function () {
+                updateSelectedRows();
+            });
+
+            $(document).on('change', `#${dtOptions.tableId} .dt-checkboxes, #${dtOptions.tableId} .select-all`, function () {
+                setTimeout(updateSelectedRows, 0);
+            });
+
             if (dtOptions.dataUrl && dtOptions.columnUrl) {
                 getDT(dtOptions);
             }
-
-            $(`#${dtOptions.tableId}`).on('init.dt', function (e, settings, json) {
-                setTimeout(function () {
-                    const table = $(`#${dtOptions.tableId}`).DataTable();
-
-                    const updateSelectedRows = () => {
-                        const selectedIndexes = table.rows({selected: true}).indexes().toArray();
-                        const deselectedIndexes = table.rows({selected: false}).indexes().toArray();
-
-                        let totalTagihan = 0;
-                        if (selectedIndexes.length === 0) {
-                            $('input[name=total_tagihan]').val(totalTagihan);
-                            $('#total_bayar').attr('max', totalTagihan);
-                        } else {
-                            $.each(selectedIndexes, function (index, rowIndex, data) {
-                                const selectedData = table.row(rowIndex).data();
-                                const cell = $(table.cell(rowIndex, 9).node());
-                                const input = cell.find('input');
-                                totalTagihan += selectedData['BILLAM'];
-                                $('#total_bayar').attr('max', totalTagihan);
-                                $('input[name=total_tagihan]').val(totalTagihan.toLocaleString('id-ID'));
-                                if (input.length) {
-                                    input.attr('min', 0)
-                                    input.val(selectedData['BILLAM'].toLocaleString('id-ID'))
-                                    input.attr('max', selectedData['BILLAM'])
-                                    input.attr('disabled', false);
-                                    input.attr('required', true);
-                                }
-                            })
-                        }
-
-                        $.each(deselectedIndexes, function (index, rowIndex,) {
-                            const cell = $(table.cell(rowIndex, 9).node());
-                            const input = cell.find('input');
-                            if (input.length) {
-                                input.val('');
-                                input.attr('disabled', true);
-                                input.attr('required', false);
-                            }
-                        })
-                    };
-                    table.on('select', function (e, dt, type) {
-                        if (type === 'row') {
-                            updateSelectedRows();
-                        }
-                    });
-                    table.on('deselect', function (e, dt, type) {
-                        if (type === 'row') {
-                            updateSelectedRows();
-                        }
-                    });
-                }, 100);
-            })
 
 
             function AlertPrint(Message = null) {
@@ -680,14 +703,11 @@
             const userName = "{{ Auth::user()->name }}";
             const domisili = "{{ config('app.domisili') }}";
             const tanggalSekarang = "{{ \Carbon\Carbon::now()->isoFormat('dddd, D MMMM YYYY') }}";
-            const APP_NOVA = {{ (int) config('app.nova', 797785) }};
-            const showVA = (nis, unit) => {
+            // VA Luqman Al Hakim: APP_NOVA (751011), optional unit-aware via server
+            const APP_NOVA = String({{ json_encode((string) config('app.nova', 751011)) }});
+            const showVA = (nis, unitCode) => {
                 if (!nis) return '';
-                const code = String(unit ?? '').trim().toLowerCase();
-                const prefix = (code === '63' || code.includes('ma') || code.includes('daftar'))
-                    ? '797785'
-                    : '752086';
-                return prefix + String(nis).padStart(10, '0');
+                return APP_NOVA + String(nis).padStart(10, '0');
             };
             const modalEditNova = new bootstrap.Modal(document.getElementById('modal-edit-nova'));
 
@@ -910,7 +930,7 @@
                     const ortu = siswa.GENUS ?? siswa.genus ?? '-';
                     const mainTable = [
                         [(nocust ? 'NIS ' : 'No. Pendaftaran'), ': ' + (nocust ? nocust : (siswa.NUM2ND ?? '-')), 'Unit', ': ' + (siswa.CODE02 ?? '-')],
-                        [(nocust ? 'No. VA ' : '-'), ': ' + (nocust ? showVA(nocust, siswa.CODE02) : '-'), 'Kelas', ': ' + (siswa.DESC02 ?? '') + ' ' + (siswa.DESC03 ?? '')],
+                        [(nocust ? 'No. VA ' : '-'), ': ' + (nocust ? showVA(nocust, siswa.CODE01 ?? siswa.CODE02) : '-'), 'Kelas', ': ' + (siswa.DESC02 ?? '') + ' ' + (siswa.DESC03 ?? '')],
                         ['Nama ', ': ' + namaSiswa, 'Orang Tua', ': ' + ortu],
                         ['Metode Bayar', ': ' + metodeLabel, '', ''],
                     ]
@@ -1017,7 +1037,7 @@
                     const ortu = siswa.GENUS ?? siswa.genus ?? '-';
                     const mainTable = [
                         [(nocust ? 'NIS ' : 'No. Pendaftaran'), ': ' + (nocust ? nocust : (siswa.NUM2ND ?? '-')), 'Unit', ': ' + (siswa.CODE02 ?? '-')],
-                        [(nocust ? 'No. VA ' : '-'), ': ' + (nocust ? showVA(nocust, siswa.CODE02) : '-'), 'Kelas', ': ' + (siswa.DESC02 ?? '') + ' ' + (siswa.DESC03 ?? '')],
+                        [(nocust ? 'No. VA ' : '-'), ': ' + (nocust ? showVA(nocust, siswa.CODE01 ?? siswa.CODE02) : '-'), 'Kelas', ': ' + (siswa.DESC02 ?? '') + ' ' + (siswa.DESC03 ?? '')],
                         ['Nama ', ': ' + (siswa.NMCUST ?? '-'), 'Orang Tua', ': ' + ortu],
                         ['', '', '', ''],
                     ]
@@ -1104,14 +1124,16 @@
                 const nis = String(btn.data('nis') || '').trim();
                 $('#edit_nova_nis').val(nis);
                 const selected = $('#siswa').select2('data')[0];
-                const unit = selected?.CODE02 ?? selected?.code02 ?? '';
+                const tableUnit = $(`#${dtOptions.tableId}`).DataTable()?.row(0)?.data()?.CODE01;
+                const unit = selected?.CODE01 ?? selected?.code01 ?? tableUnit ?? selected?.CODE02 ?? '';
                 $('#edit_nova_preview').val(nis ? showVA(nis, unit) : '');
                 modalEditNova.show();
             });
 
             $('#edit_nova_nis').on('input', function () {
                 const selected = $('#siswa').select2('data')[0];
-                const unit = selected?.CODE02 ?? selected?.code02 ?? '';
+                const tableUnit = $(`#${dtOptions.tableId}`).DataTable()?.row(0)?.data()?.CODE01;
+                const unit = selected?.CODE01 ?? selected?.code01 ?? tableUnit ?? selected?.CODE02 ?? '';
                 const nis = $(this).val().trim();
                 $('#edit_nova_preview').val(nis ? showVA(nis, unit) : '');
             });

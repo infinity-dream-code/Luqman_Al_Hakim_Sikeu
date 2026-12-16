@@ -92,17 +92,21 @@ class DataPenerimaanController extends Controller
 
     public function getColumn()
     {
+        // duplicate: false → tampilkan semua isi (jangan idem/bolong)
         return [
-            ['data' => 'AA', 'name' => 'no', 'columnType' => 'row'],
-            ['data' => 'nocust', 'name' => 'NIS', 'searchable' => true, 'orderable' => true],
-            ['data' => 'nmcust', 'name' => 'NAMA', 'searchable' => true, 'orderable' => true],
-            ['data' => 'CODE02', 'name' => 'Unit', 'searchable' => true, 'orderable' => true],
-            ['data' => 'DESC02', 'name' => 'Kelas', 'searchable' => true, 'orderable' => true],
-            ['data' => 'BILLNM', 'name' => 'Nama Tagihan', 'searchable' => true, 'orderable' => true],
-            ['data' => 'BILLAM', 'name' => 'Tagihan', 'searchable' => true, 'orderable' => true, 'columnType' => 'currency', 'className' => 'text-end'],
-            ['data' => 'FIDBANK', 'name' => 'Metode', 'columnType' => 'custom_code_tagihan', 'searchable' => true, 'orderable' => true],
-            ['data' => 'PAIDDT', 'name' => 'Tanggal Bayar', 'columnType' => 'timestamp', 'searchable' => true, 'orderable' => true],
-            ['data' => 'BTA', 'name' => 'Tahun AKA', 'searchable' => true, 'orderable' => true],
+            ['data' => 'AA', 'name' => 'no', 'columnType' => 'row', 'duplicate' => false],
+            ['data' => 'nocust', 'name' => 'NIS', 'searchable' => true, 'orderable' => true, 'duplicate' => false, 'exportable' => true],
+            ['data' => 'nmcust', 'name' => 'NAMA', 'searchable' => true, 'orderable' => true, 'duplicate' => false, 'exportable' => true],
+            ['data' => 'CODE02', 'name' => 'Unit', 'searchable' => true, 'orderable' => true, 'duplicate' => false, 'exportable' => true],
+            ['data' => 'DESC02', 'name' => 'Kelas', 'searchable' => true, 'orderable' => true, 'duplicate' => false, 'exportable' => true],
+            ['data' => 'BILLNM', 'name' => 'Nama Tagihan', 'searchable' => true, 'orderable' => true, 'duplicate' => false, 'exportable' => true],
+            ['data' => 'BILLAM', 'name' => 'Tagihan', 'searchable' => true, 'orderable' => true, 'columnType' => 'currency', 'className' => 'text-end', 'duplicate' => false, 'exportable' => true],
+            ['data' => 'FIDBANK', 'name' => 'Filter Bank', 'columnType' => 'filter_bank', 'searchable' => true, 'orderable' => true, 'duplicate' => false, 'exportable' => true],
+            ['data' => 'TRANSNO', 'name' => 'Teller Manual', 'searchable' => true, 'orderable' => true, 'duplicate' => false, 'exportable' => true],
+            ['data' => 'FUrutan', 'name' => 'Urutan', 'searchable' => true, 'orderable' => true, 'duplicate' => false, 'exportable' => true],
+            ['data' => 'GENUS', 'name' => 'Nama Ortu', 'searchable' => true, 'orderable' => true, 'duplicate' => false, 'exportable' => true],
+            ['data' => 'PAIDDT', 'name' => 'Tanggal Bayar', 'columnType' => 'timestamp', 'searchable' => true, 'orderable' => true, 'duplicate' => false, 'exportable' => true],
+            ['data' => 'BTA', 'name' => 'Tahun AKA', 'searchable' => true, 'orderable' => true, 'duplicate' => false, 'exportable' => true],
             [
                 'data' => 'delete',
                 'name' => '',
@@ -113,7 +117,8 @@ class DataPenerimaanController extends Controller
                 'buttonText' => 'Batal',
                 'buttonClass' => 'btn btn-sm btn-danger btn-batal-bayar',
                 'buttonLink' => '#modal-delete',
-                'buttonIcon' => 'ri-delete-bin-line me-2'
+                'buttonIcon' => 'ri-delete-bin-line me-2',
+                'duplicate' => false,
             ],
         ];
     }
@@ -129,8 +134,9 @@ class DataPenerimaanController extends Controller
         $search_arr = $request->get('search', []);
         $searchValue = $search_arr['value'] ?? '';
 
-        $columnName = "scctbill.PAIDDT";
-        $columnSortOrder = "desc";
+        $columnName = "scctcust.nmcust";
+        $columnSortOrder = "asc";
+        $userOrdered = false;
 
         if (!empty($order_arr)) {
             $columnIndex = $columnIndex_arr[0]["column"] ?? null;
@@ -141,7 +147,8 @@ class DataPenerimaanController extends Controller
                 $columnName_arr[$columnIndex]["data"] !== "AA"
             ) {
                 $columnName = $columnName_arr[$columnIndex]["data"];
-                $columnSortOrder = $order_arr[0]["dir"] ?? "desc";
+                $columnSortOrder = $order_arr[0]["dir"] ?? "asc";
+                $userOrdered = true;
             }
         }
 
@@ -225,7 +232,9 @@ class DataPenerimaanController extends Controller
             'scctbill.PAIDDT',
             'scctbill.BTA',
             'scctbill.FIDBANK',
+            'scctbill.TRANSNO',
             'scctbill.FUrutan',
+            'scctcust.CODE01',
             'scctcust.CODE02',
             'scctcust.DESC02',
             'scctcust.DESC03',
@@ -269,14 +278,47 @@ class DataPenerimaanController extends Controller
                 fn() => (clone $query)->count()
             );
 
-        $records = (clone $query)->orderBy($columnName, $columnSortOrder)
-            ->select($select)
+        // Default: dikelompokkan per siswa, lalu urutan tagihan
+        $recordsQuery = (clone $query)->select($select);
+        if ($userOrdered) {
+            $orderColumn = match ($columnName) {
+                'nocust', 'NOCUST' => 'scctcust.nocust',
+                'nmcust', 'NMCUST', 'NAMA' => 'scctcust.nmcust',
+                'CODE02', 'Unit' => 'scctcust.CODE02',
+                'DESC02', 'Kelas' => 'scctcust.DESC02',
+                'BILLNM' => 'scctbill.BILLNM',
+                'BILLAM' => 'scctbill.BILLAM',
+                'FIDBANK', 'Filter Bank' => 'scctbill.FIDBANK',
+                'PAIDDT' => 'scctbill.PAIDDT',
+                'BTA' => 'scctbill.BTA',
+                'FUrutan' => 'scctbill.FUrutan',
+                default => str_contains((string) $columnName, '.') ? $columnName : 'scctcust.nmcust',
+            };
+            $recordsQuery
+                ->orderBy($orderColumn, $columnSortOrder)
+                ->orderBy('scctcust.nmcust', 'asc')
+                ->orderBy('scctcust.nocust', 'asc')
+                ->orderByRaw('CAST(COALESCE(scctbill.FUrutan, 0) AS SIGNED) ASC');
+        } else {
+            $recordsQuery
+                ->orderBy('scctcust.nmcust', 'asc')
+                ->orderBy('scctcust.nocust', 'asc')
+                ->orderByRaw('CAST(COALESCE(scctbill.FUrutan, 0) AS SIGNED) ASC')
+                ->orderBy('scctbill.PAIDDT', 'desc');
+        }
+
+        $records = $recordsQuery
             ->skip($start)
             ->take($rowperpage)
             ->get()
             ->map(function ($item, $index) {
                 $item->item_id = $item->AA;
                 $item->delete = true;
+                $item->TRANSNO = ($item->TRANSNO !== null && $item->TRANSNO !== '') ? $item->TRANSNO : '-';
+                $item->FUrutan = $item->FUrutan ?? 0;
+                $item->GENUS = ($item->GENUS !== null && $item->GENUS !== '') ? $item->GENUS : '-';
+                $item->nocust = ($item->nocust !== null && $item->nocust !== '') ? $item->nocust : '-';
+                $item->nmcust = ($item->nmcust !== null && $item->nmcust !== '') ? $item->nmcust : '-';
                 return $item;
             })->toArray();
 

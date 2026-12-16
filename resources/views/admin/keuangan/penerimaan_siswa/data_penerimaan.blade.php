@@ -200,8 +200,8 @@
                             </div>
 
                             <div class="mb-3 row">
-                                <label class="col-sm-4 col-form-label text-capitalize form-label" for="filter[bank]">
-                                    bank
+                                <label class="col-sm-4 col-form-label form-label" for="filter[bank]">
+                                    Filter Bank
                                 </label>
                                 <div class="col">
                                     <select class="form-select" id="filter[bank]" name="filter[bank]"
@@ -295,7 +295,7 @@
 
     {{--    <script src="{{asset('main/libs/select2/select2.full.min.js')}}"></script>--}}
     <script src="{{asset('main/libs/datatables-bs5/datatables-bootstrap5.js')}}"></script>
-    <script src="{{asset('js/datatableCustom/Datatable-0-4.min.js')}}"></script>
+    <script src="{{asset('js/datatableCustom/Datatable-0-4.js')}}?v=20261215-no-idem"></script>
     <script src="{{asset('main/libs/moment/moment.js')}}"></script>
     <script src="{{asset('main/libs/bootstrap-datepicker/bootstrap-datepicker.js')}}"></script>
 
@@ -805,24 +805,24 @@
 
             function formatMetodePembayaran(data) {
                 const descriptions = {
-                    '1140000': 'Manual Cash',
-                    '1140001': 'Manual BMI',
-                    '1140002': 'Manual SALDO',
-                    '1140003': 'Transfer Bank Lain',
-                    '1140004': 'INFAQ',
-                    '1140005': 'Transfer Bank BRI',
-                    '1200001': 'Loket Manual - Beasiswa',
-                    '1200002': 'Loket Manual - Potongan',
-                    '1': 'H2H VA BMI - ATM',
-                    '2': 'H2H VA BMI - Teller',
-                    '3': 'H2H VA BMI - IBANK',
-                    '4': 'H2H VA BMI - EDC',
-                    '5': 'H2H VA BMI - MOBILE',
-                    '6': 'ANDROID',
-                    null: 'Nomor VA',
-                    '': 'Nomor VA'
+                    '1140000': 'Cash',
+                    '1140001': 'BMI',
+                    '1140002': 'Saldo',
+                    '1140003': 'Transfer',
+                    '1140004': 'BNI',
+                    '1140005': 'BRI',
+                    '1200001': 'Beasiswa',
+                    '1200002': 'Potongan',
+                    '1': 'ATM',
+                    '2': 'Teller',
+                    '3': 'iBank',
+                    '4': 'EDC',
+                    '5': 'Mobile',
+                    '6': 'Android',
+                    null: 'VA',
+                    '': 'VA'
                 };
-                return descriptions[data] || data;
+                return descriptions[data] || data || '-';
             }
 
             function formatRupiah(amount) {
@@ -893,7 +893,7 @@
                 }
 
                 const tableBody = [
-                    ['No', 'NIS', 'NAMA', 'Unit', 'Kelas', 'Nama Tagihan', 'Tagihan', 'Metode', 'Tanggal Bayar', 'Tahun AKA']
+                    ['No', 'NIS', 'NAMA', 'Unit', 'Kelas', 'Nama Tagihan', 'Tagihan', 'Filter Bank', 'Teller Manual', 'Urutan', 'Nama Ortu', 'Tanggal Bayar', 'Tahun AKA']
                         .map(h => ({text: h, style: 'tableHeader'}))
                 ];
 
@@ -919,6 +919,9 @@
                         {text: item.BILLNM ?? '-', border: [true, true, true, true]},
                         {text: formatRupiah(item.BILLAM ?? 0), alignment: 'right', border: [true, true, true, true]},
                         {text: formatMetodePembayaran(item.FIDBANK ?? ''), border: [true, true, true, true]},
+                        {text: item.TRANSNO ?? '-', border: [true, true, true, true]},
+                        {text: String(item.FUrutan ?? 0), alignment: 'center', border: [true, true, true, true]},
+                        {text: item.GENUS ?? '-', border: [true, true, true, true]},
                         {text: tanggalBayar, border: [true, true, true, true]},
                         {text: item.BTA ?? '-', border: [true, true, true, true]},
                     ]);
@@ -928,7 +931,7 @@
                     {
                         table: {
                             headerRows: 1,
-                            widths: ['4%', '9%', '13%', '10%', '12%', '15%', '9%', '10%', '11%', '7%'],
+                            widths: ['3%', '7%', '10%', '6%', '7%', '10%', '7%', '6%', '8%', '5%', '8%', '13%', '6%'],
                             body: tableBody
                         },
                         layout: {
