@@ -224,7 +224,8 @@ class UploadTagihanPMBExcelController extends Controller
                     'FTGLTagihan' => now(),
                     'FSTSBolehBayar' => 1,
                     'BTA' => $tahun_akademik,
-                    'BILLCD' => date('Y') . '/i' . date('m') . '-' . ($urut + 1)
+                    // Prefix e = upload excel (contoh: 2026/e12-2)
+                    'BILLCD' => date('Y') . '/e' . date('m') . '-' . ($urut + 1)
                 ]);
 
                 $billDetail = scctbill_detail::create([

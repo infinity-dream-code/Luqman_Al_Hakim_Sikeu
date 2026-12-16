@@ -218,7 +218,8 @@ class UploadTagihanExcelController extends Controller
                     ->first();
 
                 $urut = $tagihanSiswaTerbaru ? $tagihanSiswaTerbaru['FUrutan'] + 1 : 1;
-                $billCD = date('Y') . '/i' . date('m') . '-' . ($urut + 1);
+                // Prefix e = upload excel (contoh: 2026/e12-2)
+                $billCD = date('Y') . '/e' . date('m') . '-' . ($urut + 1);
                 $nominal = (int) $item['nominal'];
                 $totalNominal = $nominal * $posts->count();
 

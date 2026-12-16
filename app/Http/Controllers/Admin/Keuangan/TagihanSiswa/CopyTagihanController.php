@@ -152,13 +152,14 @@ class CopyTagihanController extends Controller
                 $maxUrut = (int) scctbill::where('CUSTID', $oldBill->CUSTID)->max('FUrutan');
                 $newUrut = $maxUrut + 1;
 
-                $newBillCd = "{$billYear}/{$billMonth}-{$newUrut}";
+                // Prefix c = copy tagihan (contoh: 2026/c12-2)
+                $newBillCd = "{$billYear}/c{$billMonth}-{$newUrut}";
                 $suffix = 0;
                 while (scctbill::where('CUSTID', $oldBill->CUSTID)
                     ->where('BILLCD', $newBillCd)
                     ->exists()) {
                     $suffix++;
-                    $newBillCd = "{$billYear}/{$billMonth}-{$newUrut}-{$suffix}";
+                    $newBillCd = "{$billYear}/c{$billMonth}-{$newUrut}-{$suffix}";
                 }
 
                 $newBill = scctbill::create([
