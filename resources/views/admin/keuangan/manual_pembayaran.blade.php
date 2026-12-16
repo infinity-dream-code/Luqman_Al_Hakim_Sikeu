@@ -703,11 +703,16 @@
             const userName = "{{ Auth::user()->name }}";
             const domisili = "{{ config('app.domisili') }}";
             const tanggalSekarang = "{{ \Carbon\Carbon::now()->isoFormat('dddd, D MMMM YYYY') }}";
-            // VA Luqman Al Hakim: APP_NOVA (751011), optional unit-aware via server
+            // VA: STAI (51) → 751033; unit lain → 751011
             const APP_NOVA = String({{ json_encode((string) config('app.nova', 751011)) }});
+            const APP_NOVA_STAI = String({{ json_encode((string) config('app.nova_psb', 751033)) }});
             const showVA = (nis, unitCode) => {
                 if (!nis) return '';
-                return APP_NOVA + String(nis).padStart(10, '0');
+                const raw = String(unitCode ?? '');
+                const code = raw.replace(/\D/g, '');
+                const isStai = code === '51' || /stai/i.test(raw);
+                const prefix = isStai ? APP_NOVA_STAI : APP_NOVA;
+                return prefix + String(nis).padStart(10, '0');
             };
             const modalEditNova = new bootstrap.Modal(document.getElementById('modal-edit-nova'));
 

@@ -591,8 +591,17 @@
             const userName = "{{ Auth::user()->name }}";
             const domisili = "{{ config('app.domisili') }}";
             const tanggalSekarang = "{{ \Carbon\Carbon::now()->isoFormat('dddd, D MMMM YYYY') }}";
-            const APP_NOVA = {{config('app.nova')}};
-            const showVA = (nis) => APP_NOVA + String(nis).padStart(10, '0');
+            // VA: STAI (51) → 751033; unit lain → 751011
+            const APP_NOVA = String({{ json_encode((string) config('app.nova', 751011)) }});
+            const APP_NOVA_STAI = String({{ json_encode((string) config('app.nova_psb', 751033)) }});
+            const showVA = (nis, unitCode) => {
+                if (!nis) return '';
+                const raw = String(unitCode ?? '');
+                const code = raw.replace(/\D/g, '');
+                const isStai = code === '51' || /stai/i.test(raw);
+                const prefix = isStai ? APP_NOVA_STAI : APP_NOVA;
+                return prefix + String(nis).padStart(10, '0');
+            };
 
             async function generatePdf(title, bodyContent, unit_logo = false) {
                 try {
@@ -971,7 +980,7 @@
 
                 const mainTable = [
                     [(nocust ? 'NIS ' : 'No. Pendaftaran'), ': ' + (nocust ? nocust : siswa.NUM2ND), 'Unit', ': ' + siswa.CODE02],
-                    [(nocust ? 'No. VA ' : '-'), ': ' + (nocust ? showVA(nocust) : ''), 'Kelas', ': ' + (siswa.DESC02 ?? '') + ' ' + (siswa.DESC03 ?? '')],
+                    [(nocust ? 'No. VA ' : '-'), ': ' + (nocust ? showVA(nocust, siswa.CODE01 ?? siswa.CODE02) : ''), 'Kelas', ': ' + (siswa.DESC02 ?? '') + ' ' + (siswa.DESC03 ?? '')],
                     ['Nama ', ': ' + siswa.nmcust, 'Ayah', ': ' + (siswa.GENUS ?? '-')],
                     ['Metode Bayar', ': ' + metodeLabel, 'Ibu', ': ' + (siswa.GENUS1 ?? '')],
                 ]
@@ -1152,7 +1161,7 @@
                             text: h,
                             border: [false, false, false, false]
                         })),
-                        [(nocust ? 'No. VA ' : '-'), ': ' + (nocust ? showVA(nocust) : ''), 'Kelas', ': ' + siswa.DESC02 + ' '+ siswa.DESC03].map(h => ({
+                        [(nocust ? 'No. VA ' : '-'), ': ' + (nocust ? showVA(nocust, siswa.CODE01 ?? siswa.CODE02) : ''), 'Kelas', ': ' + siswa.DESC02 + ' '+ siswa.DESC03].map(h => ({
                             text: h,
                             border: [false, false, false, false]
                         })),
