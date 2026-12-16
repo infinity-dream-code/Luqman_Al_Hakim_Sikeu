@@ -52,6 +52,11 @@ class CyberKey extends Model implements AuthenticatableContract
         return $this->ket ?: (string) $this->users;
     }
 
+    public function isPimpinan(): bool
+    {
+        return strtolower(trim((string) ($this->kel ?? ""))) === "pimpinan";
+    }
+
     public function hasRole(string $role): bool
     {
         if ($role === "siswa") {

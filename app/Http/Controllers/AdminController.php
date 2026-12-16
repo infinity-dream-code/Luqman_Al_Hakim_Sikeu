@@ -13,6 +13,11 @@ class AdminController extends Controller
 {
     public function index(Request $request)
     {
+        $user = $request->user();
+        if ($user && strtolower(trim((string) ($user->kel ?? ''))) === 'pimpinan') {
+            return app(\App\Http\Controllers\Admin\PimpinanDashboardController::class)->index();
+        }
+
         $monthsDaily = [
             'January' => 'Jan',
             'February' => 'Feb',

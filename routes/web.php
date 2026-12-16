@@ -53,6 +53,15 @@ Route::prefix("admin")
     ->group(function () {
         Route::get("/", [AdminController::class, "index"])->name("index");
 
+        Route::prefix("pimpinan-dashboard")
+            ->name("pimpinan-dashboard.")
+            ->controller(\App\Http\Controllers\Admin\PimpinanDashboardController::class)
+            ->group(function () {
+                Route::get("/", "index")->name("index");
+                Route::get("filters", "filters")->name("filters");
+                Route::get("data", "data")->name("data");
+            });
+
         Route::prefix("master-data")->name("master-data.")->group(function () {
             Route::get("get-logo", function (\Illuminate\Http\Request $request) {
                 $path = public_path("logo.png");
