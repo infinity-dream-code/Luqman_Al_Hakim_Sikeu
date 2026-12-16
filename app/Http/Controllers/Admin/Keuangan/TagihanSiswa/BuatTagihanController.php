@@ -303,12 +303,20 @@ class BuatTagihanController extends Controller
             ], 422);
         }
 
+        $db = DB::connection('DATA_MYSQL');
+
         try {
-            DB::beginTransaction();
+            $db->beginTransaction();
 
             $siswas = scctcust::whereIn('CUSTID', $request->input('siswa'))->get();
-            if ($siswas->isEmpty()) return response()->json(['message' => 'Siswa tidak ditemukan'], 422);
-            if (count($request->input('siswa')) != $siswas->count()) return response()->json(['message' => 'Jumlah siswa yang dipilih tidak sesuai dengan jumlah data, silahkan muat ulang halaman!'], 422);
+            if ($siswas->isEmpty()) {
+                $db->rollBack();
+                return response()->json(['message' => 'Siswa tidak ditemukan'], 422);
+            }
+            if (count($request->input('siswa')) != $siswas->count()) {
+                $db->rollBack();
+                return response()->json(['message' => 'Jumlah siswa yang dipilih tidak sesuai dengan jumlah data, silahkan muat ulang halaman!'], 422);
+            }
 
 
             foreach ($siswas as $siswa) {
@@ -322,23 +330,31 @@ class BuatTagihanController extends Controller
 
                 foreach ($request->input('tagihan') as $item) {
                     $nominal = str_replace('.', '', $item['nominal']);
-                    if (!is_numeric($nominal)) {
+                    if (!is_numeric($nominal) || (int) $nominal <= 0) {
+                        $db->rollBack();
                         return response()->json(['message' => 'Nominal tidak boleh kosong'], 422);
                     }
 
                     $post = $tagihans->firstWhere('KodeAkun', $item['tagihan']);
-                    if (!$post) return response()->json(['message' => 'Post tidak ditemukan'], 422);
+                    if (!$post) {
+                        $db->rollBack();
+                        return response()->json(['message' => 'Post tidak ditemukan'], 422);
+                    }
 
                     $tahun = substr($request->fungsi, 0, 4);
                     $bulan = substr($request->fungsi, 4, 2);
 
-                    $bill = scctbill::firstOrCreate([
+                    $billKeys = [
                         'CUSTID' => $siswa->CUSTID,
                         'BILLAC' => $request->fungsi,
                         'BILLCD' => $billCD,
                         'BILLNM' => $billNm,
-                    ], [
-                        'BILLAM' => 0,
+                    ];
+
+                    // Jangan set BILLAM=0 lalu increment: PK AA non-incrementing
+                    // sehingga setelah insert AA masih null dan increment tidak kena baris DB.
+                    $bill = scctbill::firstOrCreate($billKeys, [
+                        'BILLAM' => (int) $nominal,
                         'PAIDST' => 0,
                         'FUrutan' => $urut,
                         'FTGLTagihan' => now(),
@@ -346,24 +362,26 @@ class BuatTagihanController extends Controller
                         'BTA' => $tahun_pelajaran_bta,
                     ]);
 
-                    $bill->increment('BILLAM', (int) $nominal);
+                    if (!$bill->wasRecentlyCreated) {
+                        scctbill::where($billKeys)->increment('BILLAM', (int) $nominal);
+                    }
 
                     scctbill_detail::create([
                         'KodePost' => $post->KodeAkun,
-                        'CUSTID' => $bill->CUSTID,
+                        'CUSTID' => $siswa->CUSTID,
                         'BILLAM' => (int) $nominal,
                         'tahun' => $tahun,
                         'periode' => $bulan,
-                        'BILLCD' => $bill->BILLCD,
+                        'BILLCD' => $billCD,
                     ]);
                 }
             }
-            DB::commit();
+            $db->commit();
             return response()->json(['message' => 'Tagihan telah dibuat']);
         } catch (\Throwable $e) {
-            DB::rollBack();
+            $db->rollBack();
             Log::error('Error: ' . $e->getMessage(), ['exception' => $e]);
-            return response()->json(['message' => 'Data gagal dibuat', 'error' => $e], 422);
+            return response()->json(['message' => 'Data gagal dibuat', 'error' => $e->getMessage()], 422);
         }
     }
 
