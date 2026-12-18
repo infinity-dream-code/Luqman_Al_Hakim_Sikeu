@@ -14,6 +14,7 @@ use App\Models\scctbill_detail;
 use App\Models\scctcust;
 use App\Models\ValidationMessage;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
@@ -26,6 +27,18 @@ class UploadTagihanExcelController extends Controller
     public string $mainTitle = 'Tagihan Siswa';
     public string $dataTitle = 'Upload Tagihan Excel';
     public string $cacheKey = 'import_tagihan_excel';
+
+    public function __construct()
+    {
+        $this->middleware(function ($request, $next) {
+            // Hanya kel=ict yang boleh akses; admfak & lainnya diblok
+            if (strtolower((string) (Auth::user()->kel ?? '')) !== 'ict') {
+                abort(403, 'Anda tidak memiliki akses ke Buat Tagihan Excel.');
+            }
+
+            return $next($request);
+        });
+    }
 
     public function index()
     {
