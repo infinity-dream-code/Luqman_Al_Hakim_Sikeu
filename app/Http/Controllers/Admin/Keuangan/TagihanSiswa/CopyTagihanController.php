@@ -59,7 +59,25 @@ class CopyTagihanController extends Controller
             ->orderByRaw("CASE WHEN jenjang REGEXP '^[0-9]+$' THEN 0 ELSE 1 END, jenjang")
             ->orderByRaw("CASE WHEN kelas REGEXP '^[0-9]+$' THEN 0 ELSE 1 END, kelas")
             ->get();
+        // Urutkan nama tagihan: Januari → Desember, lalu non-bulan
         $data['tagihan'] = mst_tagihan::select(['urut', 'tagihan'])
+            ->orderByRaw("
+                CASE
+                    WHEN UPPER(tagihan) LIKE '%JANUARI%' THEN 1
+                    WHEN UPPER(tagihan) LIKE '%FEBRUARI%' THEN 2
+                    WHEN UPPER(tagihan) LIKE '%MARET%' THEN 3
+                    WHEN UPPER(tagihan) LIKE '%APRIL%' THEN 4
+                    WHEN UPPER(tagihan) LIKE '%MEI%' THEN 5
+                    WHEN UPPER(tagihan) LIKE '%JUNI%' THEN 6
+                    WHEN UPPER(tagihan) LIKE '%JULI%' THEN 7
+                    WHEN UPPER(tagihan) LIKE '%AGUSTUS%' THEN 8
+                    WHEN UPPER(tagihan) LIKE '%SEPTEMBER%' THEN 9
+                    WHEN UPPER(tagihan) LIKE '%OKTOBER%' THEN 10
+                    WHEN UPPER(tagihan) LIKE '%NOVEMBER%' THEN 11
+                    WHEN UPPER(tagihan) LIKE '%DESEMBER%' THEN 12
+                    ELSE 99
+                END
+            ")
             ->orderBy('tagihan')
             ->get();
 
@@ -285,19 +303,17 @@ class CopyTagihanController extends Controller
             }
         }
 
-        // 3. Fallback total: pakai tahun + bulan sistem sekarang langsung
+        // 3. Fallback bulan: pakai bulan sistem sekarang
         if (!$bulanNum) {
-            return now()->format('Ym');
+            $bulanNum = now()->format('m');
         }
 
-        // Hitung tahun dari Tahun Pelajaran berdasarkan bulan yang ditemukan
-        $clean = str_replace([' ', '-'], '/', trim($thnAka));
-        $parts = explode('/', $clean);
-        if (count($parts) !== 2) return null;
-        $firstYear = (int) $parts[0];
-        $secondYear = (int) $parts[1];
-        if ($firstYear <= 0 || $secondYear <= 0) return null;
-
+        // Parse YYYY/YYYY dari "2026/2027 - GENAP" dll
+        if (!preg_match('/(\d{4})\s*\/\s*(\d{4})/', $thnAka, $yearParts)) {
+            return now()->format('Y') . $bulanNum;
+        }
+        $firstYear = (int) $yearParts[1];
+        $secondYear = (int) $yearParts[2];
         $useYear = ((int) $bulanNum >= 7) ? $firstYear : $secondYear;
 
         return $useYear . $bulanNum;

@@ -71,7 +71,9 @@
                                 <select class="form-select" id="tahun_akademik"
                                         name="filter[tahun_akademik]"
                                         data-control="select2"
-                                        data-placeholder="Pilih Tahun Akademik">
+                                        data-placeholder="Pilih / ketik Tahun Akademik"
+                                        data-allow-clear="true">
+                                    <option value=""></option>
                                     <option value="all">Semua</option>
                                     @isset($thn_aka)
                                         @foreach($thn_aka as $item)
@@ -112,7 +114,9 @@
                                 <select class="form-select" id="filter[angkatan]"
                                         name="filter[angkatan]"
                                         data-control="select2"
-                                        data-placeholder="Pilih Angkatan Siswa">
+                                        data-placeholder="Pilih / ketik Angkatan"
+                                        data-allow-clear="true">
+                                    <option value=""></option>
                                     <option value="all">Semua</option>
                                     @isset($thn_aka)
                                         @foreach($thn_aka as $item)
@@ -129,7 +133,10 @@
                                     Kelas
                                 </label>
                                 <select class="form-select" id="filter[kelas]" name="filter[kelas]"
-                                        data-control="select2" data-placeholder="Pilih Kelas">
+                                        data-control="select2"
+                                        data-placeholder="Pilih / ketik Kelas"
+                                        data-allow-clear="true">
+                                    <option value=""></option>
                                     <option value="all">Semua</option>
                                     @isset($kelas)
                                         @foreach($kelas as $item)
@@ -342,8 +349,8 @@
     <script src="{{asset('main/libs/select2/select2.js')}}"></script>
     <script src="{{asset('main/libs/datatables-bs5/datatables-bootstrap5.js')}}"></script>
     <script src="{{asset('js/datatableCustom/Datatable-0-4.js')}}?v=20260316-defer"></script>
-    <script src="{{asset('main/libs/moment/moment.js')}}"></script>
-    <script src="{{asset('main/libs/bootstrap-daterangepicker/bootstrap-daterangepicker.js')}}"></script>
+    <script src="https://cdn.jsdelivr.net/npm/moment@2.30.1/moment.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-daterangepicker@3.1.0/daterangepicker.min.js"></script>
 
     <script type="module">
         import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs';
@@ -642,54 +649,73 @@
                     if ($this.hasClass('select2-hidden-accessible')) {
                         return;
                     }
-                    const allowClear = $this.is('[multiple]') || $this.data('allow-clear') === true || $this.attr('data-allow-clear') === 'true';
-                    $this.wrap('<div class="position-relative"></div>').select2({
-                        placeholder: $this.data('placeholder') || 'Pilih',
+                    const allowClear = $this.is('[multiple]')
+                        || $this.data('allow-clear') === true
+                        || $this.attr('data-allow-clear') === 'true'
+                        || true;
+                    $this.select2({
+                        placeholder: $this.data('placeholder') || 'Pilih / ketik untuk cari',
                         allowClear: allowClear,
                         width: '100%',
                         minimumResultsForSearch: 0,
-                        dropdownParent: $this.parent()
+                        dropdownParent: $(document.body)
                     });
                 });
             }
 
-            // Nama Tagihan default kosong
-            $('#post').val(null).trigger('change');
+            // Nama Tagihan default kosong (jangan auto-select)
+            const $post = $('#post');
+            $post.val(null).trigger('change');
+            setTimeout(function () {
+                $post.val(null).trigger('change');
+            }, 0);
 
             let date = $('#tanggal-pembuatan');
-            date.daterangepicker({
-                autoUpdateInput: false,
-                parentEl: 'body',
-                opens: 'left',
-                drops: 'down',
-                todayHighlight: true,
-                locale: {
-                    format: 'DD-MM-YYYY',
-                    separator: ' - ',
-                    applyLabel: 'Terapkan',
-                    cancelLabel: 'Batal',
-                    fromLabel: 'Dari',
-                    toLabel: 'Ke',
-                    customRangeLabel: 'Kustom',
-                    daysOfWeek: ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'],
-                    monthNames: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'],
-                    firstDay: 0,
-                },
-                maxDate: moment()
-            });
+            if (typeof $.fn.daterangepicker === 'function') {
+                date.daterangepicker({
+                    autoUpdateInput: false,
+                    parentEl: 'body',
+                    opens: 'center',
+                    drops: 'auto',
+                    alwaysShowCalendars: true,
+                    showDropdowns: true,
+                    locale: {
+                        format: 'DD-MM-YYYY',
+                        separator: ' - ',
+                        applyLabel: 'Terapkan',
+                        cancelLabel: 'Batal',
+                        fromLabel: 'Dari',
+                        toLabel: 'Ke',
+                        customRangeLabel: 'Kustom',
+                        daysOfWeek: ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'],
+                        monthNames: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'],
+                        firstDay: 0,
+                    },
+                    maxDate: moment()
+                });
 
-            date.on('apply.daterangepicker', function (ev, picker) {
-                let duration = picker.endDate.diff(picker.startDate, 'days');
-                if (duration > 100) {
-                    warningAlert('Maksimal 100 hari.');
-                    picker.setEndDate(picker.startDate.clone().add(6, 'days'));
-                }
-                $(this).val(picker.startDate.format('DD-MM-YYYY') + ' ~ ' + picker.endDate.format('DD-MM-YYYY'));
-            });
+                date.on('apply.daterangepicker', function (ev, picker) {
+                    let duration = picker.endDate.diff(picker.startDate, 'days');
+                    if (duration > 100) {
+                        warningAlert('Maksimal 100 hari.');
+                        picker.setEndDate(picker.startDate.clone().add(6, 'days'));
+                    }
+                    $(this).val(picker.startDate.format('DD-MM-YYYY') + ' ~ ' + picker.endDate.format('DD-MM-YYYY'));
+                });
 
-            date.on('cancel.daterangepicker', function () {
-                $(this).val('');
-            });
+                date.on('cancel.daterangepicker', function () {
+                    $(this).val('');
+                });
+
+                date.on('click focus', function () {
+                    const picker = $(this).data('daterangepicker');
+                    if (picker) {
+                        picker.show();
+                    }
+                });
+            } else {
+                console.error('daterangepicker tidak termuat');
+            }
 
             pdfMake.fonts = {
                 Times: {

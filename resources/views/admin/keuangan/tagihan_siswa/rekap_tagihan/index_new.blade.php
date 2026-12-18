@@ -153,10 +153,10 @@
                             </div>
                             <div class="mb-3 row">
                                 <label for="filter[nis]"
-                                       class="col-sm-4 col-form-label text-capitalize form-label">NIS</label>
+                                       class="col-sm-4 col-form-label text-capitalize form-label">NIS / Nama</label>
                                 <div class="col">
                                     <input type="text" class="form-control form-control"
-                                           placeholder="nis" id="filter[nis]" name="filter[nis]">
+                                           placeholder="NIS atau Nama Siswa" id="filter[nis]" name="filter[nis]">
                                 </div>
                             </div>
                         </div>
@@ -190,12 +190,13 @@
                                     <select class="form-select" id="filter[kode_rek]"
                                             name="filter[kode_rek]"
                                             data-control="select2"
-                                            data-placeholder="Pilih Tahun Akademik">
+                                            data-placeholder="Pilih Kode Post">
                                         <option value="all">Semua</option>
                                         @isset($akun)
                                             @foreach($akun as $item)
-                                                <option
-                                                    value="{{$item->KodeAkun}}">{{$item->KodeAkun}}</option>
+                                                <option value="{{$item->KodeAkun}}">
+                                                    {{$item->KodeAkun}} - {{$item->NamaAkun}}
+                                                </option>
                                             @endforeach
                                         @else
                                             <option>data kosong</option>
@@ -583,12 +584,12 @@
                         return;
                     }
                     const allowClear = $this.is('[multiple]') || $this.data('allow-clear') === true || $this.attr('data-allow-clear') === 'true';
-                    $this.wrap('<div class="position-relative"></div>').select2({
-                        placeholder: $this.data('placeholder') || 'Pilih',
+                    $this.select2({
+                        placeholder: $this.data('placeholder') || 'Pilih / ketik untuk cari',
                         allowClear: allowClear,
                         width: '100%',
                         minimumResultsForSearch: 0,
-                        dropdownParent: $this.parent(),
+                        dropdownParent: $(document.body),
                     });
                 });
             }

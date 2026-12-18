@@ -264,16 +264,16 @@ class BuatTagihanController extends Controller
         ]));
 
         $tahun_angkatan = mst_thn_aka::where('thn_aka', $request->tahun_angkatan)->value('thn_aka');
-        if (!$tahun_angkatan || !preg_match('/\d{4}\/\d{4}/', $tahun_angkatan, $matchesAngkatan)) {
+        if (!$tahun_angkatan) {
             return response()->json(['message' => 'Tahun angkatan tidak valid'], 422);
         }
-        // BTA diambil dari Tahun Angkatan (bukan Tahun Pelajaran)
-        $bta = $matchesAngkatan[0];
 
         $tahun_pelajaran_val = mst_thn_aka::where('thn_aka', $request->tahun_pelajaran)->value('thn_aka');
-        if (!$tahun_pelajaran_val) {
+        if (!$tahun_pelajaran_val || !preg_match('/\d{4}\/\d{4}/', $tahun_pelajaran_val, $matchesPelajaran)) {
             return response()->json(['message' => 'Tahun pelajaran tidak valid'], 422);
         }
+        // BTA diambil dari Tahun Pelajaran yang dipilih
+        $bta = $matchesPelajaran[0];
 
         $kelas = $request->input('kelas');
         $kodeAkunList = collect($request->input('tagihan', []))

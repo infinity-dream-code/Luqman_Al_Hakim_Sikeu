@@ -415,7 +415,8 @@ class RekapTagihanController extends Controller
                     };
 
                     if ($key == 'nis') {
-                        ($colName) && $filters1[] = [$colName, 'like', '%' . $val . '%'];
+                        // Cari by NIS atau Nama
+                        $filters1[] = ['_nis_or_nama', 'like', '%' . $val . '%'];
                     } else if ($key == 'kelas') {
                         $kelasValues = is_array($val) ? $val : [$val];
                         $kelasPairs = [];
@@ -483,6 +484,17 @@ class RekapTagihanController extends Controller
                             if (!blank($value)) {
                                 $query->where(function ($q) use ($value) {
                                     $q->where('scctcust.CODE02', '=', $value);
+                                });
+                            }
+                            continue;
+                        }
+                        if (($filter[0] ?? null) === '_nis_or_nama') {
+                            $value = $filter[2] ?? null;
+                            if (!blank($value)) {
+                                $query->where(function ($q) use ($value) {
+                                    $q->where('scctcust.NOCUST', 'like', $value)
+                                        ->orWhere('scctcust.NMCUST', 'like', $value)
+                                        ->orWhere('scctcust.NUM2ND', 'like', $value);
                                 });
                             }
                             continue;
