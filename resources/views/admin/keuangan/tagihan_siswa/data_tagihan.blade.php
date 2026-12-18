@@ -5,6 +5,10 @@
     <link rel="stylesheet" href="{{asset('main/libs/datatables-bs5/datatables.bootstrap5.css')}}">
     <link rel="stylesheet" href="{{asset('main/libs/datatables-responsive-bs5/responsive.bootstrap5.css')}}">
     <link rel="stylesheet" href="{{asset('main/libs/bootstrap-daterangepicker/bootstrap-daterangepicker.css')}}">
+    <style>
+        .daterangepicker { z-index: 99999 !important; }
+        .select2-container { width: 100% !important; }
+    </style>
 @endsection
 @section('content')
     <h3 class="page-heading d-flex text-gray-900 fw-bold flex-column justify-content-center my-0">
@@ -89,14 +93,13 @@
                                         data-control="select2"
                                         data-placeholder="Pilih Nama Tagihan"
                                         data-allow-clear="true">
-                                    <option value=""></option>
                                     @isset($post)
                                         @foreach($post as $item)
                                             <option
                                                 value="{{$item->tagihan}}">{{$item->tagihan}}</option>
                                         @endforeach
                                     @else
-                                        <option>data kosong</option>
+                                        <option disabled>data kosong</option>
                                     @endisset
                                 </select>
                             </div>
@@ -347,8 +350,6 @@
 
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';
     </script>
-
-    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.12/pdfmake.min.js"
             integrity="sha512-axXaF5grZBaYl7qiM6OMHgsgVXdSLxqq0w7F4CQxuFyrcPmn0JfnqsOtYHUun80g6mRRdvJDrTCyL8LQqBOt/Q=="
             crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -638,57 +639,56 @@
             if (select2.length) {
                 select2.each(function () {
                     let $this = $(this);
+                    if ($this.hasClass('select2-hidden-accessible')) {
+                        return;
+                    }
                     const allowClear = $this.is('[multiple]') || $this.data('allow-clear') === true || $this.attr('data-allow-clear') === 'true';
                     $this.wrap('<div class="position-relative"></div>').select2({
                         placeholder: $this.data('placeholder') || 'Pilih',
                         allowClear: allowClear,
+                        width: '100%',
+                        minimumResultsForSearch: 0,
                         dropdownParent: $this.parent()
                     });
                 });
             }
 
+            // Nama Tagihan default kosong
+            $('#post').val(null).trigger('change');
+
             let date = $('#tanggal-pembuatan');
             date.daterangepicker({
                 autoUpdateInput: false,
+                parentEl: 'body',
+                opens: 'left',
+                drops: 'down',
                 todayHighlight: true,
-                autoclose: true,
                 locale: {
                     format: 'DD-MM-YYYY',
-                    separator: " - ",
-                    applyLabel: "Terapkan",
-                    cancelLabel: "Batal",
-                    fromLabel: "Dari",
-                    toLabel: "Ke",
-                    customRangeLabel: "Kustom",
-                    daysOfWeek: ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"],
-                    monthNames: ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"],
+                    separator: ' - ',
+                    applyLabel: 'Terapkan',
+                    cancelLabel: 'Batal',
+                    fromLabel: 'Dari',
+                    toLabel: 'Ke',
+                    customRangeLabel: 'Kustom',
+                    daysOfWeek: ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'],
+                    monthNames: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'],
                     firstDay: 0,
                 },
                 maxDate: moment()
-            }, function (start, end) {
-                let duration = end.diff(start, 'days');
-                if (duration > 100) {
-                    warningAlert("Maksimal 100 hari.");
-                    date.data('daterangepicker').setStartDate(start);
-                    date.data('daterangepicker').setEndDate(start.clone().add(6, 'days'));
-                }
-            });
-
-            date.on('apply.daterangepicker hide.daterangepicker', function (ev, picker) {
-                if (picker.startDate && picker.endDate) {
-                    $(this).val(picker.startDate.format('DD-MM-YYYY') + ' ~ ' + picker.endDate.format('DD-MM-YYYY'));
-                }
-            });
-
-            date.on('cancel.daterangepicker', function (ev, picker) {
-                $(this).val('');
             });
 
             date.on('apply.daterangepicker', function (ev, picker) {
                 let duration = picker.endDate.diff(picker.startDate, 'days');
-                if (duration > 6) {
-                    picker.setEndDate(picker.startDate.clone().add(2, 'days'));
+                if (duration > 100) {
+                    warningAlert('Maksimal 100 hari.');
+                    picker.setEndDate(picker.startDate.clone().add(6, 'days'));
                 }
+                $(this).val(picker.startDate.format('DD-MM-YYYY') + ' ~ ' + picker.endDate.format('DD-MM-YYYY'));
+            });
+
+            date.on('cancel.daterangepicker', function () {
+                $(this).val('');
             });
 
             pdfMake.fonts = {

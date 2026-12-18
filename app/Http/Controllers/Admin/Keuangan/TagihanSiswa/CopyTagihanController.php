@@ -250,6 +250,18 @@ class CopyTagihanController extends Controller
         return $row?->tagihan;
     }
 
+    /** Ambil pola YYYY/YYYY dari Tahun Pelajaran (Asal) untuk filter BTA. */
+    private function normalizeBta($value): ?string
+    {
+        if (blank($value) || strtolower((string) $value) === 'all') {
+            return null;
+        }
+        if (preg_match('/\d{4}\/\d{4}/', (string) $value, $m)) {
+            return $m[0];
+        }
+        return trim((string) $value);
+    }
+
     private function computeBillac(string $thnAka, ?string $namaTagihan, ?string $bulanOverride = null): ?string
     {
         $bulanNum = null;
@@ -313,10 +325,12 @@ class CopyTagihanController extends Controller
         if ($custIds->isEmpty()) return collect([]);
 
         $billQuery = scctbill::whereIn('CUSTID', $custIds)
-            ->where('BILLNM', $tagihanLamaNm);
+            ->where('BILLNM', $tagihanLamaNm)
+            ->where('FSTSBolehBayar', 1);
 
-        if (!blank($request->bta_filter)) {
-            $billQuery->where('BTA', trim((string) $request->bta_filter));
+        $btaAsal = $this->normalizeBta($request->bta_filter);
+        if ($btaAsal) {
+            $billQuery->where('BTA', 'like', $btaAsal . '%');
         }
 
         if ($request->jenis === 'belum') {
@@ -335,10 +349,12 @@ class CopyTagihanController extends Controller
         $query = scctbill::query()
             ->join('scctcust', 'scctcust.CUSTID', '=', 'scctbill.CUSTID')
             ->where('scctbill.BILLNM', $tagihanLamaNm)
+            ->where('scctbill.FSTSBolehBayar', 1)
             ->where('scctcust.CODE03', $request->kelas);
 
-        if (!blank($request->bta_filter)) {
-            $query->where('scctbill.BTA', trim((string) $request->bta_filter));
+        $btaAsal = $this->normalizeBta($request->bta_filter);
+        if ($btaAsal) {
+            $query->where('scctbill.BTA', 'like', $btaAsal . '%');
         }
 
         if (!blank($request->nis)) {

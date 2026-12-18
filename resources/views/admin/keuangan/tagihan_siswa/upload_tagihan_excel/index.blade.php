@@ -86,8 +86,8 @@
                                             data-control="select2" data-placeholder="Pilih tagihan">
                                         @isset($tagihan)
                                             @foreach($tagihan as $item)
-                                                <option
-                                                    value="{{$item->urut}}" data-val="{{$item->kode}}">{{$item->tagihan}}</option>
+                                                <option value="{{$item->urut}}"
+                                                        data-nama="{{$item->tagihan}}">{{$item->tagihan}}</option>
                                             @endforeach
                                         @else
                                             <option>data kosong</option>
@@ -127,7 +127,7 @@
                                 </div>
                                 <div class="col">
                                     <input class="form-control" id="fungsi" name="fungsi"
-                                           placeholder="" readonly>
+                                           placeholder="yyyymm" maxlength="6" inputmode="numeric">
                                 </div>
                             </div>
                         </div>
@@ -355,18 +355,43 @@
         function createPeriode() {
             let tahun_pelajaran = $('#tahun_pelajaran');
             let fungsi = $('#fungsi');
+            const tahunPelajaranVal = tahun_pelajaran.val();
 
+            if (!tahunPelajaranVal) {
+                return;
+            }
 
-            const partTahunPelajaran = tahun_pelajaran.val().match(/\d{4}\/\d{4}/);
-            let partedTahunPelajaram = partTahunPelajaran[0].split("/");
+            const partTahunPelajaran = tahunPelajaranVal.match(/\d{4}\/\d{4}/);
+            if (!partTahunPelajaran) {
+                return;
+            }
+            const partedTahunPelajaram = partTahunPelajaran[0].split('/');
 
-            let selectedOption = $('#tagihan').find(':selected');
-            let tagihanVal = selectedOption.data('val');
+            const bulanDariNama = {
+                JANUARI: '01', FEBRUARI: '02', MARET: '03', APRIL: '04',
+                MEI: '05', JUNI: '06', JULI: '07', AGUSTUS: '08',
+                SEPTEMBER: '09', OKTOBER: '10', NOVEMBER: '11', DESEMBER: '12',
+            };
 
-            if (tagihanVal < 7) {
-                fungsi.val(partedTahunPelajaram[1] + tagihanVal)
+            const namaTagihan = String(
+                $('#tagihan').find(':selected').data('nama')
+                || $('#tagihan').find(':selected').text()
+                || ''
+            ).toUpperCase();
+
+            let periodeBulan = '{{ date('m') }}';
+            for (const [bulan, kode] of Object.entries(bulanDariNama)) {
+                if (namaTagihan.includes(bulan)) {
+                    periodeBulan = kode;
+                    break;
+                }
+            }
+
+            // Format yyyymm — otomatis dari tahun pelajaran + bulan tagihan, tetap bisa diedit
+            if (periodeBulan < 7) {
+                fungsi.val(partedTahunPelajaram[1] + periodeBulan);
             } else {
-                fungsi.val(partedTahunPelajaram[0] + tagihanVal)
+                fungsi.val(partedTahunPelajaram[0] + periodeBulan);
             }
         }
 

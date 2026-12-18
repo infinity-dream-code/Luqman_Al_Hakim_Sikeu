@@ -579,10 +579,15 @@
             if (select2.length) {
                 select2.each(function () {
                     let $this = $(this);
+                    if ($this.hasClass('select2-hidden-accessible')) {
+                        return;
+                    }
                     const allowClear = $this.is('[multiple]') || $this.data('allow-clear') === true || $this.attr('data-allow-clear') === 'true';
                     $this.wrap('<div class="position-relative"></div>').select2({
                         placeholder: $this.data('placeholder') || 'Pilih',
                         allowClear: allowClear,
+                        width: '100%',
+                        minimumResultsForSearch: 0,
                         dropdownParent: $this.parent(),
                     });
                 });

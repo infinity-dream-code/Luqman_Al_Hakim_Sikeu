@@ -36,6 +36,24 @@
         <div class="card-body">
             <form id="copy-tagihan-form" autocomplete="off">
                 <div class="row mb-3">
+                    <label for="bta_filter" class="col-sm-3 col-form-label form-label">Tahun Pelajaran (Asal)</label>
+                    <div class="col-sm-9">
+                        <select class="form-select" id="bta_filter" name="bta_filter" data-control="select2"
+                                data-placeholder="Pilih Tahun Pelajaran Asal" data-allow-clear="true">
+                            <option value="">Semua</option>
+                            @isset($thn_aka)
+                                @foreach($thn_aka as $item)
+                                    <option value="{{ $item->thn_aka }}">{{ $item->thn_aka }}</option>
+                                @endforeach
+                            @endisset
+                        </select>
+                        <small class="text-muted">
+                            Filter BTA tagihan sumber (asal). Kosongkan = semua tahun.
+                        </small>
+                    </div>
+                </div>
+
+                <div class="row mb-3">
                     <label for="thn_aka" class="col-sm-3 col-form-label form-label">Tahun Pelajaran (Tujuan)</label>
                     <div class="col-sm-9">
                         <select class="form-select" id="thn_aka" name="thn_aka" data-control="select2"
@@ -195,8 +213,14 @@
             const select2 = $(`[data-control='select2']`);
             select2.each(function () {
                 const $this = $(this);
+                if ($this.hasClass('select2-hidden-accessible')) {
+                    return;
+                }
+                const allowClear = $this.data('allow-clear') === true || $this.attr('data-allow-clear') === 'true';
                 $this.wrap('<div class="position-relative"></div>').select2({
                     placeholder: $this.data('placeholder') || 'Select value',
+                    allowClear: allowClear,
+                    width: '100%',
                     dropdownParent: $this.parent(),
                     minimumResultsForSearch: 0,
                 });
