@@ -150,6 +150,54 @@ class DataTagihanController extends Controller
         return view('admin.keuangan.tagihan_siswa.data_tagihan', $data);
     }
 
+    public function getSiswaSelect2(Request $request)
+    {
+        $term = trim((string) $request->get('term', ''));
+        if ($term === '') {
+            return response()->json(['results' => []]);
+        }
+
+        $query = scctcust::query()->where('STCUST', 1);
+        if ($this->sekolah !== null && $this->sekolah !== '') {
+            $unit = trim((string) $this->sekolah);
+            $query->where(function ($q) use ($unit) {
+                $q->where('CODE01', $unit)
+                    ->orWhere('CODE02', $unit)
+                    ->orWhereRaw('UPPER(TRIM(DESC01)) = UPPER(?)', [$unit]);
+            });
+        }
+
+        $query->where(function ($q) use ($term) {
+            $q->where('NOCUST', 'like', "%{$term}%")
+                ->orWhere('NMCUST', 'like', "%{$term}%")
+                ->orWhere('NUM2ND', 'like', "%{$term}%");
+        });
+
+        $results = $query->orderBy('NMCUST', 'asc')
+            ->limit(30)
+            ->get(['CUSTID', 'NOCUST', 'NMCUST', 'NUM2ND'])
+            ->map(function ($item) {
+                $nis = trim((string) ($item->NOCUST ?: ''));
+                $nama = trim((string) ($item->NMCUST ?: '-'));
+                $nodaf = trim((string) ($item->NUM2ND ?: '-'));
+                if ($nis === '' || $nis === '-') {
+                    $nis = '-';
+                }
+                if ($nodaf === '') {
+                    $nodaf = '-';
+                }
+                $id = $nis !== '-' ? $nis : ($nodaf !== '-' ? $nodaf : (string) $item->CUSTID);
+
+                return [
+                    'id' => $id,
+                    'text' => "{$nis} - {$nama} - {$nodaf}",
+                ];
+            })
+            ->values();
+
+        return response()->json(['results' => $results]);
+    }
+
     private function columnsUrl(): string
     {
         return route('admin.keuangan.tagihan-siswa.data-tagihan.get-column');
@@ -307,9 +355,14 @@ class DataTagihanController extends Controller
                             }
                             break;
                         case 'scctcust.nmcust':
-                            $val = is_numeric($val) ? $val : '%' . $val . '%';
-                            $colName = is_numeric($val) ? 'scctcust.nocust' : $key;
-                            ($colName) && $filters[] = [$colName, 'like', $val];
+                            $term = trim((string) $val);
+                            if ($term !== '') {
+                                $filters[] = [
+                                    'whereRaw',
+                                    '(scctcust.NMCUST LIKE ? OR scctcust.NOCUST LIKE ? OR scctcust.NUM2ND LIKE ?)',
+                                    ['%' . $term . '%', '%' . $term . '%', '%' . $term . '%'],
+                                ];
+                            }
                             break;
                         case 'scctbill.BILLNM':
                             if (is_array($val)) {
@@ -556,9 +609,14 @@ class DataTagihanController extends Controller
                         }
                         break;
                     case 'scctcust.nmcust':
-                        $val = is_numeric($val) ? $val : '%' . $val . '%';
-                        $colName = is_numeric($val) ? 'scctcust.nocust' : $key;
-                        ($colName) && $filters[] = [$colName, 'like', $val];
+                        $term = trim((string) $val);
+                        if ($term !== '') {
+                            $filters[] = [
+                                'whereRaw',
+                                '(scctcust.NMCUST LIKE ? OR scctcust.NOCUST LIKE ? OR scctcust.NUM2ND LIKE ?)',
+                                ['%' . $term . '%', '%' . $term . '%', '%' . $term . '%'],
+                            ];
+                        }
                         break;
                     case 'scctbill.BILLNM':
                         if (is_array($val)) {

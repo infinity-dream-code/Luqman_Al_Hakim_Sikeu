@@ -180,6 +180,7 @@ Route::prefix("admin")
                     Route::controller(\App\Http\Controllers\Admin\Keuangan\TagihanSiswa\DataTagihanController::class)->group(function () {
                         Route::get("get-data", "getData")->name("get-data");
                         Route::get("get-column", "getColumn")->name("get-column");
+                        Route::get("get-siswa-select2", "getSiswaSelect2")->name("get-siswa-select2");
                         Route::get("cetak-rekap", "cetak")->name("cetak-rekap");
                         Route::post("ubah-urutan/{id}", "ubahUrutan")->name("ubah-urutan");
                         Route::get("cetak-kartu-siswa", "cetakKartuSiswa")->name("cetak-kartu-siswa");

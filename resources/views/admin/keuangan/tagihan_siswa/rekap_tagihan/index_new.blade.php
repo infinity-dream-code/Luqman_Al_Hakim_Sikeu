@@ -157,7 +157,7 @@
                                 <div class="col">
                                     <select class="form-select" id="filter-nis"
                                             name="filter[nis]"
-                                            data-placeholder="Ketik NIS atau Nama Siswa">
+                                            data-placeholder="Ketik NIS, Nama, atau NODAF">
                                         <option value=""></option>
                                     </select>
                                 </div>
@@ -599,7 +599,7 @@
             }
 
             $('#filter-nis').select2({
-                placeholder: 'Ketik NIS atau Nama Siswa',
+                placeholder: 'Ketik NIS, Nama, atau NODAF',
                 allowClear: true,
                 width: '100%',
                 minimumInputLength: 1,
@@ -617,7 +617,7 @@
                     cache: true
                 },
                 language: {
-                    inputTooShort: function () { return 'Ketik NIS atau nama siswa'; },
+                    inputTooShort: function () { return 'Ketik NIS, nama, atau NODAF'; },
                     noResults: function () { return 'Siswa tidak ditemukan'; },
                     searching: function () { return 'Mencari...'; }
                 }

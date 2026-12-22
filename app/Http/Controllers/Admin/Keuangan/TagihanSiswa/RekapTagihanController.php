@@ -159,12 +159,22 @@ class RekapTagihanController extends Controller
 
         $results = $query->orderBy('NMCUST', 'asc')
             ->limit(30)
-            ->get(['CUSTID', 'NOCUST', 'NMCUST', 'CODE02', 'DESC02', 'DESC03'])
+            ->get(['CUSTID', 'NOCUST', 'NMCUST', 'NUM2ND', 'CODE02', 'DESC02', 'DESC03'])
             ->map(function ($item) {
-                $nis = $item->NOCUST ?: '-';
+                $nis = trim((string) ($item->NOCUST ?: ''));
+                $nama = trim((string) ($item->NMCUST ?: '-'));
+                $nodaf = trim((string) ($item->NUM2ND ?: '-'));
+                if ($nis === '' || $nis === '-') {
+                    $nis = '-';
+                }
+                if ($nodaf === '') {
+                    $nodaf = '-';
+                }
+                $id = $nis !== '-' ? $nis : ($nodaf !== '-' ? $nodaf : (string) $item->CUSTID);
+
                 return [
-                    'id' => (string) $nis,
-                    'text' => "{$nis} - {$item->NMCUST}",
+                    'id' => $id,
+                    'text' => "{$nis} - {$nama} - {$nodaf}",
                 ];
             })
             ->values();

@@ -8,6 +8,9 @@
     <style>
         .daterangepicker { z-index: 99999 !important; }
         .select2-container { width: 100% !important; }
+        /* Sembunyikan select native multi agar tidak terlihat "sudah terisi" sebelum Select2 siap */
+        select#post { min-height: 38px; }
+        select#post:not(.select2-hidden-accessible) { height: 38px; overflow: hidden; }
     </style>
 @endsection
 @section('content')
@@ -53,7 +56,7 @@
                     </li>
                 </ul>
             </div>
-            <form id="filter-form">
+            <form id="filter-form" autocomplete="off">
                 <fieldset class="form-fieldset">
                     <div class="row">
                         <div class="col-lg-6">
@@ -147,11 +150,13 @@
                                 </select>
                             </div>
                             <div class="col mb-5">
-                                <label class="form-label" for="filter[siswa]">
-                                    Siswa
+                                <label class="form-label" for="filter-siswa">
+                                    NIS / Nama
                                 </label>
-                                <input class="form-control" id="filter[siswa]" name="filter[siswa]"
-                                       placeholder="Masukkan NIS/NAMA Siswa" data-placeholder="Pilih siswa">
+                                <select class="form-select" id="filter-siswa" name="filter[siswa]"
+                                        data-placeholder="Ketik NIS, Nama, atau NODAF">
+                                    <option value=""></option>
+                                </select>
                             </div>
                         </div>
                     </div>
@@ -343,11 +348,11 @@
         </div>
     </form>
 
-    <script src="{{asset('main/libs/select2/select2.js')}}"></script>
+    <script src="{{asset('main/libs/select2/select2.full.min.js')}}"></script>
     <script src="{{asset('main/libs/datatables-bs5/datatables-bootstrap5.js')}}"></script>
-    <script src="{{asset('js/datatableCustom/Datatable-0-4.js')}}?v=20261222-filter"></script>
-    <script src="{{asset('main/libs/moment/moment.js')}}"></script>
-    <script src="{{asset('main/libs/bootstrap-daterangepicker/bootstrap-daterangepicker.js')}}"></script>
+    <script src="{{asset('js/datatableCustom/Datatable-0-4.js')}}?v=20261222-dtfilter"></script>
+    <script src="{{asset('js/moment.js')}}"></script>
+    <script src="{{asset('js/daterangepicker.min.js')}}"></script>
 
     <script type="module">
         import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs';
@@ -364,6 +369,105 @@
     <script type="text/javascript">
         const select2 = $(`[data-control='select2']`);
         const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+        function initDataTagihanFilters() {
+            try {
+                if (typeof $.fn.select2 === 'function') {
+                    select2.each(function () {
+                        let $this = $(this);
+                        if ($this.hasClass('select2-hidden-accessible')) {
+                            $this.select2('destroy');
+                        }
+                        $this.select2({
+                            placeholder: $this.data('placeholder') || 'Pilih / ketik untuk cari',
+                            allowClear: true,
+                            width: '100%',
+                            minimumResultsForSearch: 0,
+                            dropdownParent: $(document.body)
+                        });
+                    });
+
+                    $('#filter-siswa').select2({
+                        placeholder: 'Ketik NIS, Nama, atau NODAF',
+                        allowClear: true,
+                        width: '100%',
+                        minimumInputLength: 1,
+                        dropdownParent: $(document.body),
+                        ajax: {
+                            url: '{{ route('admin.keuangan.tagihan-siswa.data-tagihan.get-siswa-select2') }}',
+                            dataType: 'json',
+                            delay: 250,
+                            data: function (params) {
+                                return { term: params.term || '' };
+                            },
+                            processResults: function (data) {
+                                return { results: data.results || [] };
+                            },
+                            cache: true
+                        },
+                        language: {
+                            inputTooShort: function () { return 'Ketik NIS, nama, atau NODAF'; },
+                            noResults: function () { return 'Siswa tidak ditemukan'; },
+                            searching: function () { return 'Mencari...'; }
+                        }
+                    });
+                }
+            } catch (err) {
+                console.error('Select2 filter gagal:', err);
+            }
+
+            // Nama Tagihan default kosong
+            $('#post option').prop('selected', false);
+            $('#post').val(null).trigger('change');
+
+            try {
+                let date = $('#tanggal-pembuatan');
+                if (typeof moment !== 'function' || typeof $.fn.daterangepicker !== 'function') {
+                    throw new Error('moment/daterangepicker belum termuat');
+                }
+                if (date.data('daterangepicker')) {
+                    date.data('daterangepicker').remove();
+                }
+                date.daterangepicker({
+                    autoUpdateInput: false,
+                    parentEl: 'body',
+                    opens: 'left',
+                    drops: 'down',
+                    alwaysShowCalendars: true,
+                    locale: {
+                        format: 'DD-MM-YYYY',
+                        separator: ' - ',
+                        applyLabel: 'Terapkan',
+                        cancelLabel: 'Batal',
+                        daysOfWeek: ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'],
+                        monthNames: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'],
+                        firstDay: 0,
+                    },
+                    maxDate: moment()
+                });
+
+                date.off('apply.daterangepicker cancel.daterangepicker');
+                date.on('apply.daterangepicker', function (ev, picker) {
+                    let duration = picker.endDate.diff(picker.startDate, 'days');
+                    if (duration > 100) {
+                        warningAlert('Maksimal 100 hari.');
+                        picker.setEndDate(picker.startDate.clone().add(6, 'days'));
+                    }
+                    $(this).val(picker.startDate.format('DD-MM-YYYY') + ' ~ ' + picker.endDate.format('DD-MM-YYYY'));
+                });
+                date.on('cancel.daterangepicker', function () {
+                    $(this).val('');
+                });
+                date.on('click focus', function () {
+                    const picker = $(this).data('daterangepicker');
+                    if (picker) {
+                        picker.show();
+                    }
+                });
+            } catch (err) {
+                console.error('Datepicker gagal:', err);
+            }
+        }
 
         let dtOptions = {
             tableId: 'main_table',
@@ -553,7 +657,10 @@
                 });
         }
 
-        document.addEventListener("DOMContentLoaded", function () {
+        const startDataTagihanPage = function () {
+            // Filter widget dulu, baru DataTable
+            initDataTagihanFilters();
+
             if (dtOptions.dataUrl && dtOptions.columnUrl) {
                 getDT(dtOptions);
                 if (dtOptions.formId) {
@@ -571,6 +678,7 @@
                                 });
                             }
                             $('#tanggal-pembuatan').val('');
+                            $('#filter-siswa').val(null).trigger('change');
                         }, 0)
                     });
                 }
@@ -640,65 +748,7 @@
                 }
             });
 
-            // Init Select2 dulu agar filter tetap bisa diketik meski datepicker gagal
-            if (select2.length && typeof $.fn.select2 === 'function') {
-                select2.each(function () {
-                    let $this = $(this);
-                    if ($this.hasClass('select2-hidden-accessible')) {
-                        $this.select2('destroy');
-                    }
-                    $this.select2({
-                        placeholder: $this.data('placeholder') || 'Pilih / ketik untuk cari',
-                        allowClear: true,
-                        width: '100%',
-                        minimumResultsForSearch: 0,
-                        dropdownParent: $(document.body)
-                    });
-                });
-            }
-
-            // Nama Tagihan wajib kosong saat halaman dibuka
-            $('#post option').prop('selected', false);
-            $('#post').val(null).trigger('change');
-
-            let date = $('#tanggal-pembuatan');
-            try {
-                if (typeof moment === 'undefined' || typeof $.fn.daterangepicker !== 'function') {
-                    throw new Error('moment/daterangepicker belum termuat');
-                }
-                date.daterangepicker({
-                    autoUpdateInput: false,
-                    parentEl: 'body',
-                    opens: 'left',
-                    drops: 'down',
-                    alwaysShowCalendars: true,
-                    locale: {
-                        format: 'DD-MM-YYYY',
-                        separator: ' - ',
-                        applyLabel: 'Terapkan',
-                        cancelLabel: 'Batal',
-                        daysOfWeek: ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'],
-                        monthNames: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'],
-                        firstDay: 0,
-                    },
-                    maxDate: moment()
-                });
-
-                date.on('apply.daterangepicker', function (ev, picker) {
-                    let duration = picker.endDate.diff(picker.startDate, 'days');
-                    if (duration > 100) {
-                        warningAlert('Maksimal 100 hari.');
-                        picker.setEndDate(picker.startDate.clone().add(6, 'days'));
-                    }
-                    $(this).val(picker.startDate.format('DD-MM-YYYY') + ' ~ ' + picker.endDate.format('DD-MM-YYYY'));
-                });
-
-                date.on('cancel.daterangepicker', function () {
-                    $(this).val('');
-                });
-            } catch (err) {
-                console.error(err);
-            }
+            // widget filter sudah di-init di awal DOMContentLoaded
 
             pdfMake.fonts = {
                 Times: {
@@ -732,8 +782,8 @@
             const domisili = "{{ config('app.domisili') }}";
             const tanggalSekarang = "{{ \Carbon\Carbon::now()->isoFormat('dddd, D MMMM YYYY') }}";
             // VA: STAI (51) → 751033; unit lain → 751011
-            const APP_NOVA = String({{ json_encode((string) config('app.nova', 751011)) }});
-            const APP_NOVA_STAI = String({{ json_encode((string) config('app.nova_psb', 751033)) }});
+            const APP_NOVA = String(@json((string) config('app.nova', '751011')));
+            const APP_NOVA_STAI = String(@json((string) config('app.nova_psb', '751033')));
             const showVA = (nis, unitCode) => {
                 if (!nis) return '';
                 const raw = String(unitCode ?? '');
@@ -1146,7 +1196,13 @@
                 const [ml, , mr] = margins;
                 return pageW - ml - mr;
             }
-        });
+        };
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', startDataTagihanPage);
+        } else {
+            startDataTagihanPage();
+        }
     </script>
 
     {!! ($modalLink??'') !!}
