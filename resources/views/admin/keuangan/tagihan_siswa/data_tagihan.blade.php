@@ -486,8 +486,6 @@
             lengthMenu: [10, 25, 50, 75, 100],
             select: true,
             rowId: 'AA',
-            // Jangan load data sebelum filter + Cari (tombol Cari tetap aktif)
-            deferLoading: 0,
             buttons: ["excel", "pdf", "print"],
             pdfOrientation: 'landscape',
             pdfPageSize: 'A3',
@@ -679,6 +677,7 @@
                             }
                             $('#tanggal-pembuatan').val('');
                             $('#filter-siswa').val(null).trigger('change');
+                            dataReFilter(dtOptions.tableId);
                         }, 0)
                     });
                 }

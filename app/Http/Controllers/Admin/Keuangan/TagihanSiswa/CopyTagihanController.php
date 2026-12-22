@@ -179,7 +179,8 @@ class CopyTagihanController extends Controller
                     'BILLAC' => $destBillac,
                     'BILLNM' => $tagihanBaruNm,
                     'BILLAM' => $oldBill->BILLAM,
-                    'FLPART' => $oldBill->FLPART,
+                    // Simpan AA tagihan sumber agar jejak asal copy tercatat di tagihan baru
+                    'FLPART' => $oldBill->AA,
                     'PAIDST' => 0,
                     'PAIDDT' => null,
                     'NOREFF' => null,

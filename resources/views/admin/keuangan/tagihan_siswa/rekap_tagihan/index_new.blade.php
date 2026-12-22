@@ -329,8 +329,6 @@
             select: true,
             rowId: 'AA',
             cache: false,
-            // Data baru dimuat setelah filter diisi dan tombol Cari diklik
-            deferLoading: 0,
             buttons: ["excel", "pdf", "print"],
             pdfPageSize: 'A3',
             pdfOrientation: 'landscape',
@@ -439,7 +437,6 @@
                     });
                     filterForm.on('reset', function (e) {
                         setTimeout(function () {
-                            // Hanya reset filter; data baru dimuat saat klik Cari
                             const select2InForm = select2.filter(`#${dtOptions.formId} [data-control='select2']`);
                             if (select2InForm.length) {
                                 select2InForm.each(function () {
@@ -447,6 +444,8 @@
                                 });
                             }
                             $('#filter-nis').val(null).trigger('change');
+                            dataReFilter(dtOptions.tableId);
+                            setTimeout(updateTotalFooter, 200);
                         }, 0)
                     });
                 }
