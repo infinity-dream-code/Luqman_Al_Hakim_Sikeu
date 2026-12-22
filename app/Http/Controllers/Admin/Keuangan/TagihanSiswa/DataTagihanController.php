@@ -322,11 +322,12 @@ class DataTagihanController extends Controller
                             }
                             break;
                         case 'scctbill.BTA':
-                            $normalizedVal = str_replace([' ', '-'], ['', '/'], trim((string) $val));
+                            $btaVal = trim((string) $val);
+                            $btaYear = preg_match('/\d{4}\/\d{4}/', $btaVal, $mBta) ? $mBta[0] : $btaVal;
                             $filters[] = [
                                 'whereRaw',
-                                '(REPLACE(REPLACE(TRIM(scctbill.BTA), " ", ""), "-", "/") = ? OR REPLACE(REPLACE(TRIM(scctcust.DESC04), " ", ""), "-", "/") = ?)',
-                                [$normalizedVal, $normalizedVal]
+                                '(TRIM(scctbill.BTA) = ? OR TRIM(scctbill.BTA) = ? OR TRIM(scctcust.DESC04) = ? OR TRIM(scctcust.DESC04) = ?)',
+                                [$btaVal, $btaYear, $btaVal, $btaYear]
                             ];
                             break;
                         default:
@@ -570,11 +571,12 @@ class DataTagihanController extends Controller
                         }
                         break;
                     case 'scctbill.BTA':
-                        $normalizedVal = str_replace([' ', '-'], ['', '/'], trim((string) $val));
+                        $btaVal = trim((string) $val);
+                        $btaYear = preg_match('/\d{4}\/\d{4}/', $btaVal, $mBta) ? $mBta[0] : $btaVal;
                         $filters[] = [
                             'whereRaw',
-                            '(REPLACE(REPLACE(TRIM(scctbill.BTA), " ", ""), "-", "/") = ? OR REPLACE(REPLACE(TRIM(scctcust.DESC04), " ", ""), "-", "/") = ?)',
-                            [$normalizedVal, $normalizedVal]
+                            '(TRIM(scctbill.BTA) = ? OR TRIM(scctbill.BTA) = ? OR TRIM(scctcust.DESC04) = ? OR TRIM(scctcust.DESC04) = ?)',
+                            [$btaVal, $btaYear, $btaVal, $btaYear]
                         ];
                         break;
                     case 'scctcust.DESC02':

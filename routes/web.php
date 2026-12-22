@@ -200,6 +200,7 @@ Route::prefix("admin")
                     Route::controller(\App\Http\Controllers\Admin\Keuangan\TagihanSiswa\RekapTagihanController::class)->group(function () {
                         Route::get("get-data", "getData")->name("get-data");
                         Route::get("get-column", "getColumn")->name("get-column");
+                        Route::get("get-siswa-select2", "getSiswaSelect2")->name("get-siswa-select2");
                         Route::get("cetak-rekap", "cetakRekap")->name("cetak-rekap");
                         Route::get("cetak-per-nis", "cetakPerNis")->name("cetak-per-nis");
                         Route::get("cetak-kartu-siswa", "cetakKartuSiswa")->name("cetak-kartu-siswa");

@@ -120,7 +120,7 @@
                             @endisset
                         </select>
                         <small class="text-muted">
-                            Periode (BILLAC) baru otomatis: deteksi dari nama Tagihan Baru (mis. "DRB JUNI" → bulan 06), fallback ke bulan saat ini bila tidak terdeteksi.
+                            Tagihan bulanan: periode dihitung dari nama + Tahun Pelajaran tujuan. Tagihan non-bulanan: periode mengikuti tagihan sumber.
                         </small>
                     </div>
                 </div>

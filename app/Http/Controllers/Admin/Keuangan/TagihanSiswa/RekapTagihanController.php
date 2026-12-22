@@ -141,6 +141,37 @@ class RekapTagihanController extends Controller
         return view('admin.keuangan.tagihan_siswa.rekap_tagihan.index_new', $data);
     }
 
+    public function getSiswaSelect2(Request $request)
+    {
+        $term = trim((string) $request->get('term', ''));
+        if ($term === '') {
+            return response()->json(['results' => []]);
+        }
+
+        $query = scctcust::query()->where('STCUST', 1);
+        $this->applyUnitScope($query);
+
+        $query->where(function ($q) use ($term) {
+            $q->where('NOCUST', 'like', "%{$term}%")
+                ->orWhere('NMCUST', 'like', "%{$term}%")
+                ->orWhere('NUM2ND', 'like', "%{$term}%");
+        });
+
+        $results = $query->orderBy('NMCUST', 'asc')
+            ->limit(30)
+            ->get(['CUSTID', 'NOCUST', 'NMCUST', 'CODE02', 'DESC02', 'DESC03'])
+            ->map(function ($item) {
+                $nis = $item->NOCUST ?: '-';
+                return [
+                    'id' => (string) $nis,
+                    'text' => "{$nis} - {$item->NMCUST}",
+                ];
+            })
+            ->values();
+
+        return response()->json(['results' => $results]);
+    }
+
     public function getColumn()
     {
         return [
@@ -398,11 +429,12 @@ class RekapTagihanController extends Controller
                             $filters[] = [$colName, 'in', $namaTagihans];
                         }
                     } elseif ($key === 'tahun_pelajaran' && $colName) {
-                        $normalizedVal = str_replace([' ', '-'], ['', '/'], trim((string) $val));
+                        $btaVal = trim((string) $val);
+                        $btaYear = preg_match('/\d{4}\/\d{4}/', $btaVal, $mBta) ? $mBta[0] : $btaVal;
                         $filters[] = [
                             'whereRaw',
-                            'REPLACE(REPLACE(TRIM(scctbill.BTA), " ", ""), "-", "/") = ?',
-                            [$normalizedVal],
+                            '(TRIM(scctbill.BTA) = ? OR TRIM(scctbill.BTA) = ?)',
+                            [$btaVal, $btaYear],
                         ];
                     } else {
                         ($colName) && $filters[] = [$colName, '=', $val];

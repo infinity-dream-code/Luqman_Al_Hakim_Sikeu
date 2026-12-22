@@ -93,13 +93,7 @@ class CopyTagihanController extends Controller
 
         $tagihanLamaNm = $this->resolveTagihanName($request->tagihan_lama);
         $tagihanBaruNm = $this->resolveTagihanName($request->tagihan_baru);
-        $newBillac = $this->computeBillac($request->thn_aka, $tagihanBaruNm, $request->input('bulan'));
-
-        if (!$newBillac) {
-            return response()->json([
-                'message' => 'Tidak dapat menentukan periode (BILLAC). Pilih "Bulan Periode" secara manual karena nama Tagihan Baru tidak mengandung nama bulan.',
-            ], 422);
-        }
+        $newBillac = $this->resolveDestBillac($request, $tagihanBaruNm);
 
         $rows = $this->collectBillsWithSiswa($request, $tagihanLamaNm);
 
@@ -135,21 +129,12 @@ class CopyTagihanController extends Controller
 
         $tagihanLamaNm = $this->resolveTagihanName($request->tagihan_lama);
         $tagihanBaruNm = $this->resolveTagihanName($request->tagihan_baru);
-        $newBillac = $this->computeBillac($request->thn_aka, $tagihanBaruNm, $request->input('bulan'));
-
-        if (!$newBillac) {
-            return response()->json([
-                'message' => 'Tidak dapat menentukan periode (BILLAC). Pilih "Bulan Periode" secara manual karena nama Tagihan Baru tidak mengandung nama bulan.',
-            ], 422);
-        }
+        $newBillac = $this->resolveDestBillac($request, $tagihanBaruNm);
 
         $bills = $this->collectBills($request, $tagihanLamaNm);
         if ($bills->isEmpty()) {
             return response()->json(['message' => 'Tidak ada tagihan yang cocok untuk disalin.'], 422);
         }
-
-        $billYear = substr($newBillac, 0, 4);
-        $billMonth = substr($newBillac, 4, 2);
 
         $copied = 0;
         $skipped = 0;
@@ -158,9 +143,17 @@ class CopyTagihanController extends Controller
             DB::beginTransaction();
 
             foreach ($bills as $oldBill) {
+                // Tagihan baru non-bulanan: ikut periode (BILLAC) tagihan sumber
+                $destBillac = $newBillac ?: (string) $oldBill->BILLAC;
+                if (!preg_match('/^\d{6}$/', $destBillac)) {
+                    $destBillac = now()->format('Ym');
+                }
+                $billYear = substr($destBillac, 0, 4);
+                $billMonth = substr($destBillac, 4, 2);
+
                 $exists = scctbill::where('CUSTID', $oldBill->CUSTID)
                     ->where('BILLNM', $tagihanBaruNm)
-                    ->where('BILLAC', $newBillac)
+                    ->where('BILLAC', $destBillac)
                     ->exists();
                 if ($exists) {
                     $skipped++;
@@ -183,7 +176,7 @@ class CopyTagihanController extends Controller
                 $newBill = scctbill::create([
                     'CUSTID' => $oldBill->CUSTID,
                     'BILLCD' => $newBillCd,
-                    'BILLAC' => $newBillac,
+                    'BILLAC' => $destBillac,
                     'BILLNM' => $tagihanBaruNm,
                     'BILLAM' => $oldBill->BILLAM,
                     'FLPART' => $oldBill->FLPART,
@@ -317,6 +310,34 @@ class CopyTagihanController extends Controller
         $useYear = ((int) $bulanNum >= 7) ? $firstYear : $secondYear;
 
         return $useYear . $bulanNum;
+    }
+
+    private function hasMonthInName(?string $namaTagihan): bool
+    {
+        if (blank($namaTagihan)) {
+            return false;
+        }
+        $upper = strtoupper($namaTagihan);
+        foreach (self::MONTH_MAP as $name => $num) {
+            if (str_contains($upper, $name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * BILLAC tujuan:
+     * - tagihan bulanan / bulan dipilih manual → hitung dari Tahun Pelajaran tujuan
+     * - tagihan non-bulanan → null (nanti ikut BILLAC sumber per siswa)
+     */
+    private function resolveDestBillac(Request $request, ?string $tagihanBaruNm): ?string
+    {
+        if (!blank($request->input('bulan')) || $this->hasMonthInName($tagihanBaruNm)) {
+            return $this->computeBillac($request->thn_aka, $tagihanBaruNm, $request->input('bulan'));
+        }
+
+        return null;
     }
 
     private function collectBills(Request $request, ?string $tagihanLamaNm)

@@ -97,11 +97,8 @@
                                         data-allow-clear="true">
                                     @isset($post)
                                         @foreach($post as $item)
-                                            <option
-                                                value="{{$item->tagihan}}">{{$item->tagihan}}</option>
+                                            <option value="{{$item->tagihan}}">{{$item->tagihan}}</option>
                                         @endforeach
-                                    @else
-                                        <option disabled>data kosong</option>
                                     @endisset
                                 </select>
                             </div>
@@ -348,9 +345,9 @@
 
     <script src="{{asset('main/libs/select2/select2.js')}}"></script>
     <script src="{{asset('main/libs/datatables-bs5/datatables-bootstrap5.js')}}"></script>
-    <script src="{{asset('js/datatableCustom/Datatable-0-4.js')}}?v=20260316-defer"></script>
-    <script src="https://cdn.jsdelivr.net/npm/moment@2.30.1/moment.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap-daterangepicker@3.1.0/daterangepicker.min.js"></script>
+    <script src="{{asset('js/datatableCustom/Datatable-0-4.js')}}?v=20261222-filter"></script>
+    <script src="{{asset('main/libs/moment/moment.js')}}"></script>
+    <script src="{{asset('main/libs/bootstrap-daterangepicker/bootstrap-daterangepicker.js')}}"></script>
 
     <script type="module">
         import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs';
@@ -643,19 +640,16 @@
                 }
             });
 
-            if (select2.length) {
+            // Init Select2 dulu agar filter tetap bisa diketik meski datepicker gagal
+            if (select2.length && typeof $.fn.select2 === 'function') {
                 select2.each(function () {
                     let $this = $(this);
                     if ($this.hasClass('select2-hidden-accessible')) {
-                        return;
+                        $this.select2('destroy');
                     }
-                    const allowClear = $this.is('[multiple]')
-                        || $this.data('allow-clear') === true
-                        || $this.attr('data-allow-clear') === 'true'
-                        || true;
                     $this.select2({
                         placeholder: $this.data('placeholder') || 'Pilih / ketik untuk cari',
-                        allowClear: allowClear,
+                        allowClear: true,
                         width: '100%',
                         minimumResultsForSearch: 0,
                         dropdownParent: $(document.body)
@@ -663,30 +657,26 @@
                 });
             }
 
-            // Nama Tagihan default kosong (jangan auto-select)
-            const $post = $('#post');
-            $post.val(null).trigger('change');
-            setTimeout(function () {
-                $post.val(null).trigger('change');
-            }, 0);
+            // Nama Tagihan wajib kosong saat halaman dibuka
+            $('#post option').prop('selected', false);
+            $('#post').val(null).trigger('change');
 
             let date = $('#tanggal-pembuatan');
-            if (typeof $.fn.daterangepicker === 'function') {
+            try {
+                if (typeof moment === 'undefined' || typeof $.fn.daterangepicker !== 'function') {
+                    throw new Error('moment/daterangepicker belum termuat');
+                }
                 date.daterangepicker({
                     autoUpdateInput: false,
                     parentEl: 'body',
-                    opens: 'center',
-                    drops: 'auto',
+                    opens: 'left',
+                    drops: 'down',
                     alwaysShowCalendars: true,
-                    showDropdowns: true,
                     locale: {
                         format: 'DD-MM-YYYY',
                         separator: ' - ',
                         applyLabel: 'Terapkan',
                         cancelLabel: 'Batal',
-                        fromLabel: 'Dari',
-                        toLabel: 'Ke',
-                        customRangeLabel: 'Kustom',
                         daysOfWeek: ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'],
                         monthNames: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'],
                         firstDay: 0,
@@ -706,15 +696,8 @@
                 date.on('cancel.daterangepicker', function () {
                     $(this).val('');
                 });
-
-                date.on('click focus', function () {
-                    const picker = $(this).data('daterangepicker');
-                    if (picker) {
-                        picker.show();
-                    }
-                });
-            } else {
-                console.error('daterangepicker tidak termuat');
+            } catch (err) {
+                console.error(err);
             }
 
             pdfMake.fonts = {

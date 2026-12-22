@@ -155,8 +155,11 @@
                                 <label for="filter[nis]"
                                        class="col-sm-4 col-form-label text-capitalize form-label">NIS / Nama</label>
                                 <div class="col">
-                                    <input type="text" class="form-control form-control"
-                                           placeholder="NIS atau Nama Siswa" id="filter[nis]" name="filter[nis]">
+                                    <select class="form-select" id="filter-nis"
+                                            name="filter[nis]"
+                                            data-placeholder="Ketik NIS atau Nama Siswa">
+                                        <option value=""></option>
+                                    </select>
                                 </div>
                             </div>
                         </div>
@@ -443,6 +446,7 @@
                                     $(this).val(null).trigger('change');
                                 });
                             }
+                            $('#filter-nis').val(null).trigger('change');
                         }, 0)
                     });
                 }
@@ -593,6 +597,31 @@
                     });
                 });
             }
+
+            $('#filter-nis').select2({
+                placeholder: 'Ketik NIS atau Nama Siswa',
+                allowClear: true,
+                width: '100%',
+                minimumInputLength: 1,
+                dropdownParent: $(document.body),
+                ajax: {
+                    url: '{{ route('admin.keuangan.tagihan-siswa.rekap-tagihan.get-siswa-select2') }}',
+                    dataType: 'json',
+                    delay: 250,
+                    data: function (params) {
+                        return { term: params.term || '' };
+                    },
+                    processResults: function (data) {
+                        return { results: data.results || [] };
+                    },
+                    cache: true
+                },
+                language: {
+                    inputTooShort: function () { return 'Ketik NIS atau nama siswa'; },
+                    noResults: function () { return 'Siswa tidak ditemukan'; },
+                    searching: function () { return 'Mencari...'; }
+                }
+            });
 
             const $namaTagihan = $('[name="filter[nama_tagihan][]"]');
             $namaTagihan.on('select2:select', function (e) {
